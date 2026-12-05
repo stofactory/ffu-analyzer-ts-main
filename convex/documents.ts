@@ -44,6 +44,11 @@ export const list = query({
   handler: (ctx) => ctx.db.query('documents').collect(),
 })
 
+export const getUrl = query({
+  args: { pdf: v.id('_storage') },
+  handler: (ctx, { pdf }) => ctx.storage.getUrl(pdf),
+})
+
 export const generateUploadUrl = mutation({
   args: {},
   handler: (ctx) => ctx.storage.generateUploadUrl(),

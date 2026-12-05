@@ -5,7 +5,8 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "eval": "node scripts/eval.ts"
+    "eval": "node scripts/eval.ts",
+    "test": "vitest run"
   },
   "dependencies": {
     "convex": "^1.49.0",
@@ -19,6 +20,7 @@
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
     "typescript": "^7.0.2",
-    "vite": "^8.3.7"
+    "vite": "^8.3.7",
+    "vitest": "^5.1.2"
   }
 }

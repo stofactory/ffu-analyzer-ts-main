@@ -50,6 +50,14 @@ Measured on 2026-12-05 against a local Convex backend after ingesting the 28 PDF
 
 Embeddings over the same pages, so a question can match a passage without sharing a stem. Keep the code tokens, so an AMA code still hits exactly.
 
+## Verified citations
+
+The last model call returns JSON `{ answer, citations }`. `answer` contains `[n]` markers. Each citation is a verbatim quote of at most 25 words, plus the `documentId` and page the model claims. `verify` in [convex/citations.ts](convex/citations.ts) checks that quote against pages the tools actually returned.
+
+Normalization is NFKC, dash folding, line-end hyphenation, and collapsed whitespace. An exact quote on the cited page is `verified` when the hit starts and ends on a non-letter, non-digit boundary. A comma or dot followed by a digit is part of the number, so a quote that starts or ends inside a longer number is rejected. The same document on another page is `repaired_page`. Another document is `repaired_doc`. A newer revision in the family is `superseded`. Anything else, including a quote that changes one number, is `rejected`. A near-match is allowed only when every number in the quote appears on the page. Matching uses the document id.
+
+In the chat, `[n]` is a chip. It opens the stored PDF at `#page=N`. Repaired and superseded chips show a badge. `npm test` runs the Vitest matrix over short excerpts taken from the sample PDFs.
+
 ## Evaluation
 
 `npm run eval` scores the questions in [eval/cases.json](eval/cases.json). It calls `api.ffu.chat`, the same action the Send button uses, through `ConvexHttpClient`, with an empty history. Each question is sent with the suffix `Svara kort. Ange källa med fil och sida.` so a citation can be scored. `--judge` stays off unless that flag is passed. The flag would call `gpt-5.4` once per case, and the script exits before any chat call if `OPENAI_API_KEY` is missing. There is no new runtime dependency. `CONVEX_URL` overrides the deployment. The default is the live backend below.
