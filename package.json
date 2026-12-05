@@ -4,7 +4,8 @@
   "version": "0.0.0",
   "type": "module",
   "scripts": {
-    "dev": "vite"
+    "dev": "vite",
+    "eval": "node scripts/eval.ts"
   },
   "dependencies": {
     "convex": "^1.49.0",

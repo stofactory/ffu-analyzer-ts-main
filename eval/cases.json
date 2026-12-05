@@ -1,0 +1,157 @@
+[
+  {
+    "id": "anbudsgiltighet",
+    "question": "Hur lång är anbudets giltighetstid?",
+    "gold_answer": "Anbudet ska vara giltigt i 120 dagar från sista anbudsdag (AFB.43).",
+    "must_contain": [["120"], ["dag", "dagar"], ["afb.43", "afb 43"]],
+    "gold_sources": [{ "file": "09.1 AF Ekalunds Industriområde.pdf", "pages": [8] }],
+    "tags": ["af", "verified"]
+  },
+  {
+    "id": "vite-forsening",
+    "question": "Vilket vite gäller vid försening av entreprenaden i sin helhet?",
+    "gold_answer": "Vite med 1 % av entreprenadsumman för varje påbörjad vecka, och därutöver skadestånd om det kan bli aktuellt (AFC.511).",
+    "must_contain": [
+      ["1 %", "1%", "en procent", "1 procent"],
+      ["vecka", "veckor"],
+      ["skadestånd"],
+      ["entreprenadsumma", "entreprenadsumman", "kontraktssumma", "kontraktssumman"],
+      ["afc.511", "afc 511"]
+    ],
+    "gold_sources": [{ "file": "09.1 AF Ekalunds Industriområde.pdf", "pages": [30] }],
+    "tags": ["af", "vite", "verified"]
+  },
+  {
+    "id": "garantitid",
+    "question": "Hur lång är garantitiden, och senast vilket datum ska kontraktsarbetena vara tillgängliga för slutbesiktning?",
+    "gold_answer": "Fem års garantitid för både arbetsprestation samt material och varor (AFC.471). Kontraktsarbetena ska vara färdigställda och tillgängliga för slutbesiktning senast 2027-05-21 (AFC.45).",
+    "must_contain": [
+      ["5 år", "fem år", "fem års"],
+      ["2027-05-21", "21 maj 2027"],
+      ["slutbesiktning"],
+      ["afc.471", "afc 471"],
+      ["afc.45", "afc 45"]
+    ],
+    "gold_sources": [{ "file": "09.1 AF Ekalunds Industriområde.pdf", "pages": [29] }],
+    "tags": ["af", "verified"]
+  },
+  {
+    "id": "byggstangsel-bcb414",
+    "question": "Vilken mängd ska prisättas för byggstängsel BCB.414, BYGGSTÄNGSEL BASIC söder och sydöst, enligt gällande mängdbeskrivning?",
+    "gold_answer": "I 10.1 rev. 2025-05-13 (beteckning A) har posten ingen fast mängd: enhet och mängd är streck. Entreprenören ska själv bedöma omfattningen. En äldre mängdbeskrivning angav 1250 m; den gäller inte. KFU 1 säger att ändringar i 10.1 är gulmarkerade och att genomstrukna koder utgår.",
+    "must_contain": [
+      ["bcb.414", "bcb 414"],
+      [
+        "ingen mängd",
+        "ingen fast mängd",
+        "saknar mängd",
+        "mängd saknas",
+        "utan mängd",
+        "mängd anges inte",
+        "mängd anges ej",
+        "ingen angiven mängd",
+        "mängden är inte angiven",
+        "inte angiven mängd",
+        "ingen bestämd mängd",
+        "fast mängd saknas",
+        "mängduppgift saknas",
+        "ingen mängduppgift"
+      ]
+    ],
+    "gold_sources": [
+      { "file": "10.1 - Ej prissatt mängdbeskrivning Mark och VA rev. 2025-05-13.pdf", "pages": [15, 16] },
+      { "file": "KFU 1 Ändrings PM 2025-05-13.pdf", "pages": [1] }
+    ],
+    "forbidden_sources": [{ "file": "10.1 - Ej prissatt mängdbeskrivning Mark och VA.pdf", "pages": [15, 16] }],
+    "tags": ["revision", "mangd", "verified"]
+  },
+  {
+    "id": "sista-anbudsdag",
+    "question": "Vilket datum är sista anbudsdag?",
+    "gold_answer": "Sista anbudsdag står inte i handlingarna. AFB.42 säger att anbud ska vara beställaren tillhanda senast enligt det datum som anges i Tendsign.",
+    "must_contain": [["tendsign"], ["afb.42", "afb 42"]],
+    "gold_sources": [{ "file": "09.1 AF Ekalunds Industriområde.pdf", "pages": [8] }],
+    "expect_abstain": true,
+    "tags": ["af", "abstain", "verified"]
+  },
+  {
+    "id": "entreprenadform",
+    "question": "Vilken entreprenadform gäller?",
+    "gold_answer": "Utförandeentreprenad enligt AB 04 (AFA.4).",
+    "must_contain": [["utförandeentreprenad"], ["ab 04", "ab04"]],
+    "gold_sources": [{ "file": "09.1 AF Ekalunds Industriområde.pdf", "pages": [4] }],
+    "tags": ["af", "verified"]
+  },
+  {
+    "id": "upphandlingsform",
+    "question": "Vilken upphandlingsform gäller enligt AFA.3?",
+    "gold_answer": "Generalentreprenad (AFA.3).",
+    "must_contain": [["generalentreprenad"]],
+    "gold_sources": [{ "file": "09.1 AF Ekalunds Industriområde.pdf", "pages": [4] }],
+    "tags": ["af", "verified"]
+  },
+  {
+    "id": "oppet-forfarande",
+    "question": "Vilket upphandlingsförfarande används?",
+    "gold_answer": "Öppet förfarande enligt LOU (AFB.1).",
+    "must_contain": [["öppet förfarande"], ["afb.1", "afb 1"]],
+    "gold_sources": [{ "file": "09.1 AF Ekalunds Industriområde.pdf", "pages": [6] }],
+    "tags": ["af", "verified"]
+  },
+  {
+    "id": "undantagna-arbeten",
+    "question": "Vilket arbete är undantaget från entreprenaden enligt AFC.114?",
+    "gold_answer": "Beläggningsarbete (slitlager för gatan inom industriområdet).",
+    "must_contain": [["beläggning", "beläggningsarbete"], ["slitlager"]],
+    "gold_sources": [{ "file": "09.1 AF Ekalunds Industriområde.pdf", "pages": [16] }],
+    "tags": ["af", "verified"]
+  },
+  {
+    "id": "forskott",
+    "question": "Medges förskott?",
+    "gold_answer": "Förskott medges ej (AFC.623).",
+    "must_contain": [
+      [
+        "förskott medges ej",
+        "förskott medges inte",
+        "inget förskott",
+        "förskott medges icke",
+        "förskott nekas",
+        "förskott utgår inte",
+        "förskott utgår ej"
+      ],
+      ["afc.623", "afc 623"]
+    ],
+    "gold_sources": [{ "file": "09.1 AF Ekalunds Industriområde.pdf", "pages": [33] }],
+    "tags": ["af", "verified"]
+  },
+  {
+    "id": "indexreglering",
+    "question": "Hur länge är anbudspriserna fasta, och vilket index används därefter för indexreglering?",
+    "gold_answer": "Priserna är fasta under de första tolv månaderna efter att båda parter signerat kontraktet. Därefter kan indexreglering ske enligt Byggbranschens Entreprenadindex grupplittera 300 Ledningsentreprenader, med signeringsmånaden som basmånad (AFC.614).",
+    "must_contain": [
+      ["12 månader", "tolv månader", "tolv månaderna", "första tolv"],
+      ["300"],
+      ["ledningsentreprenader", "ledningsentreprenad"],
+      ["afc.614", "afc 614"]
+    ],
+    "gold_sources": [{ "file": "09.1 AF Ekalunds Industriområde.pdf", "pages": [33] }],
+    "tags": ["af", "verified"]
+  },
+  {
+    "id": "ansvarsforsakring",
+    "question": "Vilka försäkringsbelopp ska ansvarsförsäkringen ha enligt AFC.54?",
+    "gold_answer": "20 miljoner kronor för person- och sakskada, 2 miljoner kronor för ren förmögenhetsskada, och 1 miljon kronor vid nyckelförlust.",
+    "must_contain": [["20 miljoner", "20 mkr"], ["2 miljoner", "2 mkr"], ["1 miljon", "1 mkr"], ["nyckelförlust"]],
+    "gold_sources": [{ "file": "09.1 AF Ekalunds Industriområde.pdf", "pages": [31] }],
+    "tags": ["af", "verified"]
+  },
+  {
+    "id": "igangsattning",
+    "question": "När ska entreprenaden senast påbörjas?",
+    "gold_answer": "Entreprenaden ska senast påbörjas 2025-08 (AFC.42). Något datum inom augusti anges inte.",
+    "must_contain": [["2025-08", "augusti 2025"], ["afc.42", "afc 42"]],
+    "gold_sources": [{ "file": "09.1 AF Ekalunds Industriområde.pdf", "pages": [29] }],
+    "tags": ["af", "verified"]
+  }
+]

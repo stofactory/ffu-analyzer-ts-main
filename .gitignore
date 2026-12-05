@@ -4,3 +4,4 @@ node_modules
 .convex
 .DS_Store
 data/
+eval/results/
