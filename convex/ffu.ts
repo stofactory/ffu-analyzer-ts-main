@@ -3,18 +3,39 @@ import { v } from 'convex/values'
 import OpenAI from 'openai'
 import { extractText, getDocumentProxy } from 'unpdf'
 import { api, internal } from './_generated/api'
+import type { Id } from './_generated/dataModel'
 import { action } from './_generated/server'
+import { stripRepeatedTitleBlock } from './titleBlock'
+
+function documentName(filename: string): string {
+  const base = filename.split(/[/\\]/).pop() ?? filename
+  return base.normalize('NFC')
+}
 
 export const extract = action({
   args: { filename: v.string(), file: v.id('_storage') },
   handler: async (ctx, { filename, file }) => {
+    const name = documentName(filename)
+    let textId: Id<'_storage'> | undefined
     try {
-      const pdf = await getDocumentProxy(new Uint8Array(await (await ctx.storage.get(file))!.arrayBuffer()))
-      const { text } = await extractText(pdf, { mergePages: true })
-      await ctx.runMutation(internal.documents.insert, { filename, text: await ctx.storage.store(new Blob([text], { type: 'text/plain' })) })
-      console.log(`Processed ${filename}`)
-    } finally {
+      const stored = await ctx.storage.get(file)
+      if (!stored) throw new Error(`Missing upload for ${name}`)
+      const pdf = await getDocumentProxy(new Uint8Array(await stored.arrayBuffer()))
+      const { text } = await extractText(pdf, { mergePages: false })
+      const pages = stripRepeatedTitleBlock(text)
+      textId = await ctx.storage.store(new Blob([pages.join('\n\n')], { type: 'text/plain' }))
+      await ctx.runMutation(internal.documents.insert, {
+        filename: name,
+        text: textId,
+        pdf: file,
+        pageCount: pages.length,
+        pages: pages.map((pageText, index) => ({ page: index + 1, text: pageText })),
+      })
+      console.log(`Processed ${name} (${pages.length} pages)`)
+    } catch (error) {
+      if (textId) await ctx.storage.delete(textId)
       await ctx.storage.delete(file)
+      throw error
     }
   },
 })
@@ -25,7 +46,7 @@ export const chat = action({
     history: v.array(v.object({ role: v.union(v.literal('user'), v.literal('assistant')), content: v.string() })),
   },
   handler: async (ctx, { message, history }): Promise<string> => {
-    const docs = await ctx.runQuery(api.documents.list)
+    const docs = await ctx.runQuery(api.documents.list, {})
     const system = 'You are an FFU document analyst for Swedish construction tender documents. Available documents:\n' + docs.map((doc, id) => `${id}: ${doc.filename}`).join('\n') + '\nUse read_document when you need the full content of a document.'
     const messages: OpenAI.ChatCompletionMessageParam[] = [{ role: 'system', content: system }, ...history, { role: 'user', content: message }]
     const tools: OpenAI.ChatCompletionTool[] = [{
