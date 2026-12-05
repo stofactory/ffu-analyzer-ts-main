@@ -7,6 +7,20 @@ You should already have received:
 
 Requirements: Node 24+.
 
+## What we built
+
+An answer names a page of the current document, and the server checks the quote against text the tools actually returned.
+
+The first version merged each PDF into one string, deleted the file, and sent that string to the model. Nothing in the answer could point at a page, and the two copies of 10.1 mängdbeskrivning were both visible. The work on main is there so a reviewer can see the source, the page, and the version.
+
+**Pages.** `ffu.extract` stores one `pages` row per PDF page and keeps the original PDF. A fresh ingest of the sample is 566 pages across 28 PDFs (measured below, in the after run). Filenames are normalized to NFC. The title block repeated on each page is stripped before the text is stored. A citation chip opens the stored PDF at `#page=N`.
+
+**Versions.** 10.1 mängdbeskrivning and 6.3 MER avsteg each ship as two files. Ingest sets `family`, `revision`, and `isLatest`. Chat and search use the current revision. The older file appears only in a replaces note. The byggstängsel difference between those two bills is in the gold table below.
+
+**Sources.** `search_pages` returns at most 8 hits from current pages, tagged `[file s. N]`. `read_pages` reads at most 5 pages of one document. The last model call returns `{ answer, citations }` with a verbatim quote of at most 25 words. `verify` in [convex/citations.ts](convex/citations.ts) marks each quote verified, repaired, superseded, or rejected. `npm test` runs that matrix.
+
+The live backend `decisive-chickadee-919` is still the old merged-text deployment. The before table is that deployment. The after table is a local backend. Pushing and re-ingesting the live deployment is a separate step, described at the end.
+
 ## Getting Started
 
 1. Install dependencies:
@@ -86,6 +100,30 @@ igangsattning        0/2   0/1   ok         na       fail
 TOTAL                0/36  0/14  ok         0/1      0/13
 ```
 
+### After
+
+Measured on 2026-12-05 in one run, judge off, against a local anonymous Convex backend at `http://127.0.0.1:3210`. `npx convex dev` was started with `CONVEX_AGENT_MODE=anonymous`. The 28 PDFs in `data/` were uploaded with `documents.generateUploadUrl` and `ffu.extract`, the same functions the Process FFU button calls. `documents.list` then returned 28 documents, 566 pages, and 26 current revisions. `npm run eval` made 13 `ffu.chat` actions and 0 judge calls. The dev log showed 40 `prompt_tokens` lines during that run, one per `chat.completions.create`: 12 cases logged round 1, round 2, and a final JSON call; anbudsgiltighet also logged round 3. OpenAI completion calls: 40. This run did not call `decisive-chickadee-919`.
+
+A row passes only when every fact group, every gold citation, the forbidden-source check, and the abstain check succeed (`scripts/score.ts`). This run matched 25 of 36 fact groups and 2 of 14 citations, so the combined pass is 0/13.
+
+```
+case                 fact   cite  forbidden  abstain  pass
+anbudsgiltighet      2/3    0/1   ok         na       fail
+vite-forsening       3/5    1/1   ok         na       fail
+garantitid           3/5    0/1   ok         na       fail
+byggstangsel-bcb414  2/2    0/2   ok         na       fail
+sista-anbudsdag      1/2    1/1   ok         pass     fail
+entreprenadform      2/2    0/1   ok         na       fail
+upphandlingsform     1/1    0/1   ok         na       fail
+oppet-forfarande     1/2    0/1   ok         na       fail
+undantagna-arbeten   2/2    0/1   ok         na       fail
+forskott             1/2    0/1   ok         na       fail
+indexreglering       2/4    0/1   ok         na       fail
+ansvarsforsakring    4/4    0/1   ok         na       fail
+igangsattning        1/2    0/1   ok         na       fail
+TOTAL                25/36  2/14  ok         1/1      0/13
+```
+
 The raw answers are written to `eval/results/<timestamp>.json`, which is gitignored.
 
 ### Where the gold labels were checked
@@ -108,4 +146,19 @@ Pages are 1-based PDF indexes. Each one was read with `pdftotext -f N -l N`, and
 | ansvarsforsakring | `09.1 AF`, page 31, AFC.54: 20 miljoner, 2 miljoner, 1 miljon vid nyckelförlust |
 | igangsattning | `09.1 AF`, page 29, AFC.42: senast 2025-08 |
 
-Later retrieval work can re-run the same command. A model baseline needs `OPENAI_API_KEY` on the Convex deployment first. This ticket did not set it.
+The same command is the one in the after table. It needs `OPENAI_API_KEY` on the Convex deployment it calls. The live deployment still has no key visible to `ffu.chat`.
+
+## What I would do next
+
+- A bid/no-bid risk report. Two conflicts were checked with `pdftotext -layout -f N -l N` on 2026-12-05. The printed `SIDA` header matched the PDF page index. On `10.1` rev. 2025-05-13, page 22 continues BFB.1 with "I konto ingår mängd och ersättning för BFD.12", and page 23 is BFD.12 stubbrytning: the text says "Mängd och ersättning ingår i konto BFB.1" while the mängd column on that row is 5000 st. The bill is ej prissatt, so the à-pris cell is empty. In `09.1 AF`, page 7 lists "10.1 Ej prissatt mängdförteckning Mark och VA, daterad 2025-02-13". That revised bill's title block still prints DATUM 2025-02-13 and ÄNDRINGSDATUM 2025-05-13. The 10.1 copy with no revision in the filename prints DATUM 2025-02-13 and no ändringsdatum on page 1.
+- Typed extraction of AF facts, so dates, viten, and amounts are records instead of only chat prose.
+- Ingest the three xlsx files in the sample (`13.1` twice, and `13.20`). The upload button still accepts PDFs only, so the anbudsformulär and the yellow revision marks are not in the corpus.
+- Streaming answers, and traces for each tool round.
+- Embeddings over the same pages, for compounds and paraphrases the stemmer misses. Keep the AMA code tokens. See Page search.
+- Struck-text detection on the revised mängdbeskrivning. The revision filter does not read strike-through.
+
+The repository is public, so there is no collaborator invite.
+
+## Live deployment
+
+The frontend on Vercel follows `main`. The Convex deployment `decisive-chickadee-919` has not been updated with this code, so the before table is still what that URL does. Updating it takes a production deploy key: from an up-to-date `main` checkout, run `npx convex dev --once`, then re-ingest so `documents.list` returns 28 PDFs. If chat still reports a missing API key, set `OPENAI_API_KEY` in the Convex dashboard for that deployment.
