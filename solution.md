@@ -47,3 +47,9 @@ Why. A reviewer can ask what changed in the revision and see the old mängd next
 What changed. The chat used to decide the shape of the answer on its own. It now follows a short set of rules. It answers only from the documents in the list, and it says when those documents do not give the fact. A wide question, such as an overview, stays around 150 words and then offers two or three things to look up next. A narrow question is one or two sentences and starts with the fact. The reply is plain text, in the same language as the question, and Swedish terms stay as they are. A number or a date is named as the document and the section, for example AF, AFC.511, and the numbered marker is still checked against the page. Each file in the list also shows how many pages it has, when that number was stored. The rules for Swedish search words, the current revision, Excel rows, and reading only a few pages are unchanged.
 
 Why. An estimator on the live app wants the fact and where it came from, not a long write-up they have to skim.
+
+## STO-72
+
+What changed. The repo root now keeps this log. One entry per finished ticket, in the order the change landed. Each entry says what changed and why. A ticket that finishes later adds its entry at the end. Chat, upload, and the page checks were left as they were.
+
+Why. Someone opening the live app can see what is already in place and why it was built that way, without reading back through every change.
