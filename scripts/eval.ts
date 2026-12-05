@@ -97,8 +97,9 @@ async function main(): Promise<void> {
     let error: string | undefined;
     try {
       const result: unknown = await client.action(api.ffu.chat, { message: sent, history: [] });
-      if (typeof result !== "string") throw new Error(`ffu.chat returned ${typeof result}`);
-      answer = result;
+      if (typeof result === "string") answer = result;
+      else if (result && typeof result === "object" && "answer" in result && typeof result.answer === "string") answer = result.answer;
+      else throw new Error(`ffu.chat returned ${typeof result}`);
     } catch (caught) {
       error = caught instanceof Error ? caught.message : String(caught);
       answer = error;
@@ -134,7 +135,7 @@ async function main(): Promise<void> {
   const chatCompletionCalls = credentialFailure ? 0 : null;
   const chatCompletionNote = credentialFailure
     ? "Every ffu.chat result was the OpenAI constructor error for a missing API key. That error is thrown before chat.completions.create, so this run made 0 completion calls."
-    : "ffu.chat returns only the assistant string. Each action calls chat.completions.create once per tool round, at most 10. That count is not in the response. judge_openai_calls counts only the optional --judge pass.";
+    : "ffu.chat returns { answer, citations }. The scored text is answer. Each action calls chat.completions.create once per tool round, then once more for the JSON answer. That count is not in the response. judge_openai_calls counts only the optional --judge pass.";
   const payload = {
     measured_at: new Date().toISOString(),
     convex_url: url,
