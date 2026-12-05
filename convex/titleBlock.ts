@@ -1,6 +1,8 @@
 const HEADER_WINDOW = 15
 const REPEAT_RATIO = 0.9
 const MIN_HEADER_LINE = 8
+// Below this length the same 90% rule deletes requirement lines and table headers, not a running title.
+const MIN_PAGES = 10
 // Printed page token, e.g. "30 (40)" or "2025-04-08 30 (40)". It changes every page, so it is not part of the repeated title block.
 const PAGE_MARKER = /\d+\s*\(\s*\d+\s*\)/
 
@@ -17,8 +19,9 @@ function leadingLines(page: string): string[] {
 
 // Drop the title block that a PDF repeats at the top of nearly every page.
 // Cover sheets often omit it, so a line qualifies when it appears in the leading window of at least 90% of pages.
+// PDFs under MIN_PAGES are left intact: on a 2–3 page file the repeated lines are the body.
 export function stripRepeatedTitleBlock(pages: string[]): string[] {
-  if (pages.length < 2) return pages
+  if (pages.length < MIN_PAGES) return pages
   const counts = new Map<string, number>()
   for (const page of pages) {
     const seen = new Set<string>()
