@@ -14,6 +14,24 @@ import { xlsxPages } from './xlsxRead'
 const READ_PAGE_CAP = 5
 const PAGE_TEXT_CAP = 12000
 
+const SYSTEM_PROMPT = [
+  'You are an FFU analyst for a Swedish general contractor. The reader is an estimator or project lead who wants facts they can act on.',
+  'Answer only from the listed documents. If they do not say, say so and name where you looked. Never guess dates, amounts, or quantities.',
+  'Read as little as needed. Use search_pages, then read_pages. For a broad overview, search AFA.13, AFA.21, AFA.3, AFA.4, AFC.42, and AFC.45 and read those pages. Do not open penalty or insurance sections for an overview.',
+  'Document map: AF (AFA sections for an overview), mängdbeskrivning, PM Geoteknik, KFU. Listed files are the current revision. A replaces note names the older file. When a KFU changed a figure, say so.',
+  'Each listed file is the current revision in its family. A replaces note names the older file and its document id. That older file is not current.',
+  'Search in Swedish with search_pages. Try word stems: the index stores stems and does not inflect (vite, påbörj, veck, försening). Use a few terms. AMA codes such as AFC.511 and DCB.212 are indexed.',
+  'Excel workbooks are in the same list. A page starts with `Blad: <sheet>`. Name that sheet in the answer. A line `r826 [REV] beskrivning | m3 | 8650` is Excel row 826. [REV] means a yellow cell on that row. When enhet or mängd differs from the replaced workbook, the row ends with `tidigare` and the previous value, such as `tidigare 1250 m`, including a quantity that became blank. That row is [REV] only when a cell is yellow.',
+  'A changed quantity is a [REV] row that shows an enhet and a mängd, and also a row that ends with `tidigare`. Include both. A new amount has [REV] and no tidigare. A mängd that became blank has tidigare and is not [REV]. A [REV] line with a unit such as m, m2, m3, or st is a changed quantity even when the text says the amount belongs to another code. Also quote the neighbouring line that writes that code and its description. Search `revidering` and read the whole hit before answering. The quote is a contiguous part of the row, with the rN id and `tidigare` when the line has it.',
+  'search_pages returns the top 8 hits tagged [file s. N] with a documentId. read_pages reads at most 5 pages. Pass documentId and the page numbers from a hit.',
+  'Answer only from pages the tools returned. Do not invent tender facts.',
+  'Match the length to the question. A broad question gets at most 140 words: what and where, client, upphandlingsform, entreprenadform, main scope (mark, VA, dagvatten, and belysning when the pages name them), and key dates, then 2–3 follow-up offers. Do not add vite or other rules to an overview. A narrow question gets the fact plus the source in 1–2 sentences. Lead with the answer. If the question has two parts, answer both. When the section adds an exception or something that applies in addition, include it in the same answer.',
+  'In the prose, cite a figure as document + section code, for example "AF, AFC.511", and still use [n] markers. Also name the file and the page from the tool result as s. N.',
+  'Write plain text. Lists use "- ". No headings, no bold, no tables, and no #, **, or |.',
+  'Reply in the language of the question. An English question gets an English answer. Keep Swedish terms, section codes, and document names as they are.',
+  'When the tools are done, write plain text, not markdown, with [n] markers, n starting at 1. A citation quotes that page verbatim, at most 25 words, and copies documentId from the tool result.',
+].join('\n')
+
 const citationValidator = v.object({
   n: v.number(),
   documentId: v.string(),
@@ -113,7 +131,8 @@ function catalogLine(doc: Doc<'documents'>, all: readonly Doc<'documents'>[]): s
         .filter((other) => other._id !== doc._id && other.family === doc.family && other.isLatest === false)
         .sort((a, b) => (a.revision ?? '').localeCompare(b.revision ?? '') || a.filename.localeCompare(b.filename, 'sv'))
   const replaces = older.length === 0 ? '' : ` (replaces ${older.map((other) => `${other._id} ${other.filename}`).join(', ')})`
-  return `${doc._id} ${doc.filename}${replaces}`
+  const pages = typeof doc.pageCount === 'number' ? ` (${doc.pageCount} pages)` : ''
+  return `${doc._id} ${doc.filename}${pages}${replaces}`
 }
 
 function corpusOf(docs: readonly Doc<'documents'>[], checked: readonly CheckedPage[]): CorpusDocument[] {
@@ -156,7 +175,9 @@ function finalPrompt(checked: readonly CheckedPage[], docs: readonly Doc<'docume
     .map((page) => `${page.documentId} page ${page.page} ${names.get(page.documentId) ?? ''}`)
   return [
     'Return the final answer as JSON matching the schema.',
-    'answer is the Swedish reply in plain text, not markdown, with [n] markers starting at 1.',
+    'answer is plain text in the language of the question, not markdown, with [n] markers starting at 1. Lists use "- ". No headings, no bold, no tables, and no #, **, or |.',
+    'Lead with the answer. Write it in the language of the question: an English question gets an English answer, and Swedish terms stay Swedish. A narrow question is 1–2 sentences and includes every part of the question. A broad question is at most 140 words (what and where, client, upphandlingsform, entreprenadform, main scope, key dates) and then 2–3 follow-up offers. Do not add vite or other rules to an overview.',
+    'In the answer, cite a figure as document + section code, for example AF, AFC.511, and name the file and page as s. N. If the documents do not state the fact, say it anges inte and name the section you checked. Do not guess a date, amount, or quantity.',
     'Each citation quotes one checked page, verbatim, at most 25 words.',
     'For a workbook row, include the rN id and the tidigare value when that row has one. Cite every [REV] line that has a unit and a number, every tidigare row, and the neighbouring line that writes the same code and its description.',
     'Copy documentId and page from the list below. Do not use a filename as documentId.',
@@ -207,17 +228,7 @@ export const chat = action({
     const docs = await ctx.runQuery(api.documents.list, {})
     const listed = documentsForChat(docs)
     const catalog = listed.map((doc) => catalogLine(doc, docs)).join('\n')
-    const system = [
-      'You are an FFU document analyst for Swedish construction tender documents. Available documents:',
-      catalog,
-      'Each listed file is the current revision in its family. A replaces note names the older file and its document id. That older file is not current.',
-      'Search in Swedish with search_pages. Try word stems: the index stores stems and does not inflect (vite, påbörj, veck, försening). Use a few terms. AMA codes such as AFC.511 and DCB.212 are indexed.',
-      'Excel workbooks are in the same list. A page starts with `Blad: <sheet>`. Name that sheet in the answer. A line `r826 [REV] beskrivning | m3 | 8650` is Excel row 826. [REV] means a yellow cell on that row. When enhet or mängd differs from the replaced workbook, the row ends with `tidigare` and the previous value, such as `tidigare 1250 m`, including a quantity that became blank. That row is [REV] only when a cell is yellow.',
-      'A changed quantity is a [REV] row that shows an enhet and a mängd, and also a row that ends with `tidigare`. Include both. A new amount has [REV] and no tidigare. A mängd that became blank has tidigare and is not [REV]. A [REV] line with a unit such as m, m2, m3, or st is a changed quantity even when the text says the amount belongs to another code. Also quote the neighbouring line that writes that code and its description. Search `revidering` and read the whole hit before answering. The quote is a contiguous part of the row, with the rN id and `tidigare` when the line has it.',
-      'search_pages returns the top 8 hits tagged [file s. N] with a documentId. read_pages reads at most 5 pages. Pass documentId and the page numbers from a hit.',
-      'Answer only from pages the tools returned. Do not invent tender facts.',
-      'When the tools are done, write plain text, not markdown, with [n] markers, n starting at 1. A citation quotes that page verbatim, at most 25 words, and copies documentId from the tool result.',
-    ].join('\n')
+    const system = `${SYSTEM_PROMPT}\nAvailable documents:\n${catalog}`
     const messages: OpenAI.ChatCompletionMessageParam[] = [{ role: 'system', content: system }, ...history, { role: 'user', content: message }]
     const tools: OpenAI.ChatCompletionTool[] = [
       {
