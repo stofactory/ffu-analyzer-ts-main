@@ -6,6 +6,10 @@ const MIN_PAGES = 10
 // Printed page token, e.g. "30 (40)" or "2025-04-08 30 (40)". It changes every page, so it is not part of the repeated title block.
 const PAGE_MARKER = /\d+\s*\(\s*\d+\s*\)/
 
+function isCodeColumnHeader(line: string): boolean {
+  return line.includes('KOD') && line.includes('BENÄMNING')
+}
+
 function leadingLines(page: string): string[] {
   const lines: string[] = []
   for (const line of page.split('\n')) {
@@ -26,7 +30,7 @@ export function stripRepeatedTitleBlock(pages: string[]): string[] {
   for (const page of pages) {
     const seen = new Set<string>()
     for (const line of leadingLines(page)) {
-      if (line.length < MIN_HEADER_LINE || PAGE_MARKER.test(line) || seen.has(line)) continue
+      if (line.length < MIN_HEADER_LINE || PAGE_MARKER.test(line) || isCodeColumnHeader(line) || seen.has(line)) continue
       seen.add(line)
       counts.set(line, (counts.get(line) ?? 0) + 1)
     }
@@ -41,7 +45,7 @@ export function stripRepeatedTitleBlock(pages: string[]): string[] {
       const key = line.trim()
       if (key && seen < HEADER_WINDOW) {
         seen++
-        if (header.has(key) && !PAGE_MARKER.test(key)) continue
+        if (header.has(key) && !PAGE_MARKER.test(key) && !isCodeColumnHeader(key)) continue
       }
       kept.push(line)
     }
