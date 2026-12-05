@@ -14,8 +14,10 @@ const ui = {
   assistant: { justifySelf: 'start', background: '#ededed' },
 }
 
-function isPdf(file: File) {
-  return file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf')
+function isUpload(file: File) {
+  const name = file.name.toLowerCase()
+  return file.type === 'application/pdf' || name.endsWith('.pdf') || name.endsWith('.xlsx')
+    || file.type === 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
 }
 
 function App() {
@@ -72,13 +74,13 @@ function App() {
       <div style={ui.app}>
         <input
           type="file"
-          accept="application/pdf,.pdf"
+          accept="application/pdf,.pdf,.xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
           multiple
-          onChange={(e) => setFiles(Array.from(e.target.files ?? []).filter(isPdf))}
+          onChange={(e) => setFiles(Array.from(e.target.files ?? []).filter(isUpload))}
           style={ui.field}
         />
         <button onClick={processFfu} disabled={processing || files.length === 0} style={ui.field}>Process FFU</button>
-        <div>{files.length} PDF(s) selected. {status && `${status}: `}{docs?.length ?? 0} document(s) processed, {pageCount} page(s)</div>
+        <div>{files.length} file(s) selected. {status && `${status}: `}{docs?.length ?? 0} document(s) processed, {pageCount} page(s)</div>
         <div style={ui.chat}>
           {messages.map((message, i) => (
             <div key={i} style={{ ...ui.msg, ...(message.role === 'user' ? ui.user : ui.assistant) }}>{message.content}</div>

@@ -50,6 +50,16 @@ Measured on 2026-12-05 against a local Convex backend after ingesting the 28 PDF
 
 Embeddings over the same pages, so a question can match a passage without sharing a stem. Keep the code tokens, so an AMA code still hits exactly.
 
+## Workbooks
+
+Process FFU also accepts `.xlsx`. `extract` branches on the extension. PDFs still go through `unpdf`. Workbooks go through exceljs, which is what exposes `cell.fill.fgColor.argb`. The revised anbudsformulär marks changes with yellow `FFFFFF00`. A zip-and-XML walk would have to rebuild shared strings and style indexes to see that color. Theme fills (the grey input cells) are not treated as revisions.
+
+Each uploaded workbook is one document, same as a PDF, so a package of 28 PDFs and 3 workbooks is 31 documents. Sheets are not concatenated. A page starts with `Blad: <sheet>` and a row is `r826 [REV] beskrivning | m3 | 8650`. `[REV]` means a cell on that row has yellow `FFFF00`. The 10.1 sheet is split into pages under 11,000 characters so a search hit is not clipped at 12,000. Pages that contain a yellow row also keep the code line above them and, when the yellow row has no unit, the following lines, so the byggstaket row stays with the yellow inhägnad note.
+
+Measured on the revised `13.1` workbook with exceljs: sheet `Handling 10.1 Mändförteckning M` is 130,223 characters and 31 `[REV]` rows. That count is the joined row lines after merged cells are written once and whitespace is collapsed, which is why it is higher than a rough 117k. Checked against those rows: `r826` is bergschakt `8650 m3`, `r425` is `5000 st` for BFD.13 and `r428` names that code Stubbrytning, and `r246` is `Byggstaket - BYGGSTÄNGSEL BASIC Söder och syd öst` with unit and mängd `-`. The unrevised workbook has the same byggstaket line at `1250 m` and no yellow rows. Sheet `5. Krav` keeps the pass/fail texts (including AFB.61). After merge dedup, 17 lines on that sheet are longer than 100 characters. A separate count of 48 long cells was not reproduced; no nonempty cell was dropped.
+
+Shipping this needs a re-ingest. The schema is unchanged. Rows already stored stay valid and simply have no workbook text until Process FFU runs again.
+
 ## Evaluation
 
 `npm run eval` scores the questions in [eval/cases.json](eval/cases.json). It calls `api.ffu.chat`, the same action the Send button uses, through `ConvexHttpClient`, with an empty history. Each question is sent with the suffix `Svara kort. Ange källa med fil och sida.` so a citation can be scored. `--judge` stays off unless that flag is passed. The flag would call `gpt-5.4` once per case, and the script exits before any chat call if `OPENAI_API_KEY` is missing. There is no new runtime dependency. `CONVEX_URL` overrides the deployment. The default is the live backend below.
