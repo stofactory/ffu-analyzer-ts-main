@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
-import { isYellowArgb, sheetText, workbookPages, type SheetInput } from "../convex/xlsxSheet.ts";
+import { isYellowArgb, sheetText, withPreviousQuantities, workbookPages, type SheetCell, type SheetInput } from "../convex/xlsxSheet.ts";
 import { readWorkbook } from "../convex/xlsxRead.ts";
 
 const REV = "data/13.1 Anbudsformulär Ekalund Industriområde rev. 2025-05-13.xlsx";
@@ -12,6 +12,15 @@ const BILL = "Handling 10.1 Mändförteckning M";
 function sheet(name: string, rows: SheetInput["rows"]): SheetInput {
   return { name, rows };
 }
+
+function cell(column: string, text: string, yellow = false): SheetCell {
+  return { column, text, yellow };
+}
+
+const HEADER = {
+  row: 9,
+  cells: [cell("A", "KOD"), cell("C", "TEXT"), cell("D", "ENHET"), cell("E", "MÄNGD")],
+};
 
 test("yellow argb is FFFF00 and a green price cell is not", () => {
   assert.equal(isYellowArgb("FFFFFF00"), true);
@@ -26,9 +35,9 @@ test("a yellow quantity row is rN [REV] text | unit | quantity", () => {
       {
         row: 826,
         cells: [
-          { text: "Bergs överyta, bergschaktdjup < 1,0m", yellow: true },
-          { text: "m3", yellow: true },
-          { text: "8650", yellow: true },
+          cell("C", "Bergs överyta, bergschaktdjup < 1,0m", true),
+          cell("D", "m3", true),
+          cell("E", "8650", true),
         ],
       },
     ]),
@@ -41,9 +50,9 @@ test("a yellow quantity row is rN [REV] text | unit | quantity", () => {
 
 test("sheets stay on separate pages", () => {
   const pages = workbookPages([
-    sheet("5. Krav", [{ row: 24, cells: [{ text: "Anbudsgivaren intygar AFB.61", yellow: false }] }]),
+    sheet("5. Krav", [{ row: 24, cells: [cell("C", "Anbudsgivaren intygar AFB.61")] }]),
     sheet("Handling 10.1 Mändförteckning M", [
-      { row: 826, cells: [{ text: "Bergschakt", yellow: true }, { text: "m3", yellow: false }, { text: "8650", yellow: false }] },
+      { row: 826, cells: [cell("C", "Bergschakt", true), cell("D", "m3"), cell("E", "8650")] },
     ]),
   ]);
   for (const page of pages) {
@@ -56,25 +65,58 @@ test("sheets stay on separate pages", () => {
   assert.equal(krav.includes("[REV]"), false);
 });
 
-test("a yellow note keeps the following byggstaket row on the same page", () => {
+test("a yellow row does not pull the following rows", () => {
   const pages = workbookPages([
     sheet(BILL, [
-      { row: 10, cells: [{ text: "Samtliga revideringar är markerade med gult", yellow: true }] },
-      { row: 239, cells: [{ text: "BCB.414 | Skyddsinhägnad av arbetsområde", yellow: false }] },
-      { row: 240, cells: [{ text: "Entreprenör skall själv bedöma nödvändig omfattning av inhägnaden", yellow: true }] },
-      {
-        row: 246,
-        cells: [
-          { text: "Byggstaket - BYGGSTÄNGSEL BASIC Söder och syd öst", yellow: false },
-          { text: "-", yellow: false },
-        ],
-      },
+      { row: 240, cells: [cell("C", "Entreprenör skall själv bedöma nödvändig omfattning av inhägnaden", true)] },
+      { row: 246, cells: [cell("C", "Byggstaket - BYGGSTÄNGSEL BASIC Söder och syd öst"), cell("D", "-"), cell("E", "-")] },
     ]),
   ]);
-  const excerpt = pages.find((page) => page.includes("r240 [REV]"));
-  assert.ok(excerpt);
-  assert.match(excerpt, /r246 Byggstaket - BYGGSTÄNGSEL BASIC Söder och syd öst/);
+  const excerpt = pages[0];
+  assert.match(excerpt, /r240 \[REV\]/);
+  assert.equal(excerpt.includes("r246"), false);
+  assert.equal(excerpt.includes("[REV] Byggstaket"), false);
+});
+
+test("a blanked mängd keeps the previous value and is not marked [REV]", () => {
+  const description = "Byggstaket - BYGGSTÄNGSEL BASIC Söder och syd öst";
+  const revised = sheet(BILL, [
+    HEADER,
+    { row: 239, cells: [cell("A", "BCB.414"), cell("C", "Skyddsinhägnad av arbetsområde")] },
+    { row: 246, cells: [cell("C", description), cell("D", "-"), cell("E", "-"), cell("F", "-"), cell("G", "0")] },
+  ]);
+  const older = sheet(BILL, [
+    HEADER,
+    { row: 239, cells: [cell("A", "BCB.414"), cell("C", "Skyddsinhägnad av arbetsområde")] },
+    { row: 247, cells: [cell("C", description), cell("D", "m"), cell("E", "1250"), cell("F", "0")] },
+  ]);
+  const line = sheetText(withPreviousQuantities(revised, older)).split("\n").find((item) => item.startsWith("r246"));
+  assert.equal(line, `r246 ${description} | - | - | - | 0 | tidigare 1250 m`);
+  const excerpt = workbookPages([revised], [older])[0];
+  assert.match(excerpt, /r246 Byggstaket - BYGGSTÄNGSEL BASIC Söder och syd öst \| - \| - \| - \| 0 \| tidigare 1250 m/);
+  assert.equal(excerpt.includes("r246 [REV]"), false);
   assert.match(excerpt, /Blad: Handling 10\.1 Mändförteckning M/);
+});
+
+test("the same description under two codes keeps each previous mängd", () => {
+  const revised = sheet(BILL, [
+    HEADER,
+    { row: 10, cells: [cell("A", "CEB.11"), cell("C", "Schakt")] },
+    { row: 11, cells: [cell("C", "Fall A"), cell("D", "m3"), cell("E", "18924")] },
+    { row: 20, cells: [cell("A", "CEC.31"), cell("C", "Fyll")] },
+    { row: 21, cells: [cell("C", "Fall A"), cell("D", "m3"), cell("E", "24900")] },
+  ]);
+  const older = sheet(BILL, [
+    HEADER,
+    { row: 10, cells: [cell("A", "CEB.11"), cell("C", "Schakt")] },
+    { row: 12, cells: [cell("C", "Fall A"), cell("D", "m3"), cell("E", "8224")] },
+    { row: 30, cells: [cell("A", "CEC.31"), cell("C", "Fyll")] },
+    { row: 31, cells: [cell("C", "Fall A"), cell("D", "m3"), cell("E", "21000")] },
+  ]);
+  const body = sheetText(withPreviousQuantities(revised, older));
+  assert.match(body, /r11 Fall A \| m3 \| 18924 \| tidigare 8224 m3/);
+  assert.match(body, /r21 Fall A \| m3 \| 24900 \| tidigare 21000 m3/);
+  assert.equal(body.includes("[REV]"), false);
 });
 
 async function load(path: string) {
@@ -122,6 +164,25 @@ test("the rev workbook marks 31 yellow rows and the changed quantities", { skip:
   const longLines = krav.split("\n").filter((line) => line.length > 100);
   console.log(`measured 5. Krav lines over 100 chars ${longLines.length}`);
   assert.ok(longLines.length >= 10);
+});
+
+test("the revised bill quotes the previous byggstaket mängd on r246", { skip: !existsSync(REV) || !existsSync(OLD) }, async () => {
+  const revised = await readWorkbook(new Uint8Array(await readFile(REV)));
+  const older = await readWorkbook(new Uint8Array(await readFile(OLD)));
+  const pages = workbookPages(revised, older);
+  const line = "r246 Byggstaket - BYGGSTÄNGSEL BASIC Söder och syd öst | - | - | - | 0 | tidigare 1250 m";
+  const page = pages.find((item) => item.includes(line));
+  assert.ok(page, "byggstaket previous mängd");
+  assert.equal(page.includes("r246 [REV]"), false);
+  assert.ok(page.startsWith(`Blad: ${BILL}`));
+  assert.ok(page.toLowerCase().includes("revidering"));
+  assert.ok(page.length <= 12000, String(page.length));
+  const berg = pages.find((item) => item.includes("r826 [REV] Bergs överyta, bergschaktdjup < 1,0m | m3 | 8650 | 0"));
+  const stub = pages.find((item) => item.includes("r425 [REV] I konto ingår mängd och ersättning för BFD.13 | st | 5000 | 0"));
+  assert.ok(berg);
+  assert.ok(stub);
+  assert.ok(berg.startsWith(`Blad: ${BILL}`));
+  assert.ok(stub.startsWith(`Blad: ${BILL}`));
 });
 
 test("the unrevised workbook has no yellow rows on 10.1", { skip: !existsSync(OLD) }, async () => {

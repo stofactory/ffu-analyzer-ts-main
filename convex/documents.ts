@@ -44,6 +44,11 @@ export const list = query({
   handler: (ctx) => ctx.db.query('documents').collect(),
 })
 
+export const getUrl = query({
+  args: { pdf: v.id('_storage') },
+  handler: (ctx, { pdf }) => ctx.storage.getUrl(pdf),
+})
+
 export const generateUploadUrl = mutation({
   args: {},
   handler: (ctx) => ctx.storage.generateUploadUrl(),
@@ -95,6 +100,40 @@ export const insert = internalMutation({
         ...(searchText ? { searchText } : {}),
       })
     }
+  },
+})
+
+export const replacePages = internalMutation({
+  args: {
+    documentId: v.id('documents'),
+    text: v.id('_storage'),
+    pageCount: v.number(),
+    pages: v.array(v.object({ page: v.number(), text: v.string() })),
+  },
+  returns: v.null(),
+  handler: async (ctx, { documentId, text, pageCount, pages }) => {
+    const doc = await ctx.db.get(documentId)
+    if (!doc) throw new Error('Missing document')
+    const previousText = doc.text
+    await ctx.db.patch(documentId, { text, pageCount })
+    const existing = await ctx.db
+      .query('pages')
+      .withIndex('by_documentId_and_page', (q) => q.eq('documentId', documentId))
+      .collect()
+    for (const page of existing) await ctx.db.delete(page._id)
+    const isLatest = doc.isLatest === true
+    for (const page of pages) {
+      const searchText = buildSearchText(page.text)
+      await ctx.db.insert('pages', {
+        documentId,
+        page: page.page,
+        text: page.text,
+        isLatest,
+        ...(searchText ? { searchText } : {}),
+      })
+    }
+    await ctx.storage.delete(previousText)
+    return null
   },
 })
 

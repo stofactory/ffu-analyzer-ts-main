@@ -8,6 +8,7 @@
  * @module
  */
 
+import type * as citations from "../citations.js";
 import type * as documents from "../documents.js";
 import type * as ffu from "../ffu.js";
 import type * as revisions from "../revisions.js";
@@ -23,6 +24,7 @@ import type {
 } from "convex/server";
 
 declare const fullApi: ApiFromModules<{
+  citations: typeof citations;
   documents: typeof documents;
   ffu: typeof ffu;
   revisions: typeof revisions;

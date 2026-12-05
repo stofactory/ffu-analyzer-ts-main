@@ -31,7 +31,7 @@ function sheetRows(sheet: ExcelJS.Worksheet): SheetRow[] {
       if (cell.isMerged && cell.master.address !== cell.address) return
       const text = cellString(cell).replace(/\s+/g, ' ').trim()
       if (!text) return
-      cells.push({ text, yellow: isYellowArgb(cellArgb(cell)) })
+      cells.push({ column: cell.address.replace(/\d+$/, ''), text, yellow: isYellowArgb(cellArgb(cell)) })
     })
     if (cells.length > 0) rows.push({ row: row.number, cells })
   })
@@ -51,6 +51,8 @@ export async function readWorkbook(bytes: Uint8Array): Promise<SheetInput[]> {
   return sheets
 }
 
-export async function xlsxPages(bytes: Uint8Array): Promise<string[]> {
-  return workbookPages(await readWorkbook(bytes))
+export async function xlsxPages(bytes: Uint8Array, previous?: Uint8Array): Promise<string[]> {
+  const sheets = await readWorkbook(bytes)
+  const prior = previous ? await readWorkbook(previous) : []
+  return workbookPages(sheets, prior)
 }
