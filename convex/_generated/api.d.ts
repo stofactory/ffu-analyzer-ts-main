@@ -10,6 +10,7 @@
 
 import type * as documents from "../documents.js";
 import type * as ffu from "../ffu.js";
+import type * as revisions from "../revisions.js";
 import type * as titleBlock from "../titleBlock.js";
 
 import type {
@@ -21,6 +22,7 @@ import type {
 declare const fullApi: ApiFromModules<{
   documents: typeof documents;
   ffu: typeof ffu;
+  revisions: typeof revisions;
   titleBlock: typeof titleBlock;
 }>;
 
