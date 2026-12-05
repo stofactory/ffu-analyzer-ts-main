@@ -54,7 +54,7 @@ Embeddings over the same pages, so a question can match a passage without sharin
 
 The last model call returns JSON `{ answer, citations }`. `answer` contains `[n]` markers. Each citation is a verbatim quote of at most 25 words, plus the `documentId` and page the model claims. `verify` in [convex/citations.ts](convex/citations.ts) checks that quote against pages the tools actually returned.
 
-Normalization is NFKC, dash folding, line-end hyphenation, and collapsed whitespace. An exact quote on the cited page is `verified`. The same document on another page is `repaired_page`. Another document is `repaired_doc`. A newer revision in the family is `superseded`. Anything else, including a quote that changes one number, is `rejected`. A near-match is allowed only when every number in the quote appears on the page. Matching uses the document id.
+Normalization is NFKC, dash folding, line-end hyphenation, and collapsed whitespace. An exact quote on the cited page is `verified` when the hit starts and ends on a non-letter, non-digit boundary. A comma or dot followed by a digit is part of the number, so a quote that starts or ends inside a longer number is rejected. The same document on another page is `repaired_page`. Another document is `repaired_doc`. A newer revision in the family is `superseded`. Anything else, including a quote that changes one number, is `rejected`. A near-match is allowed only when every number in the quote appears on the page. Matching uses the document id.
 
 In the chat, `[n]` is a chip. It opens the stored PDF at `#page=N`. Repaired and superseded chips show a badge. `npm test` runs the Vitest matrix over short excerpts taken from the sample PDFs.
 

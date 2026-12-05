@@ -136,6 +136,30 @@ describe('verify', () => {
     expect(result).toMatchObject({ documentId: 'doc-mer-new', page: 3, status: 'superseded' })
   })
 
+  it('rejects a quote that starts or ends inside a longer number', () => {
+    // Boundary probes, not tender excerpts. The longer numbers are the only place the quote text occurs.
+    const longer = 'Vite utgår med 11 % av entreprenadsumman. Skadestånd 120 000 kronor. Dröjsmål vite 1,5 procent.'
+    const corpus: CorpusDocument[] = [
+      {
+        documentId: AF,
+        pages: [
+          { page: 30, text: 'Ingen siffra på den citerade sidan.' },
+          { page: 31, text: longer },
+        ],
+      },
+    ]
+    const quotes = ['1 % av entreprenadsumman', '20 000 kronor', 'Dröjsmål vite 1', 'Skadestånd 12']
+    for (const quote of quotes) {
+      expect(verify(draft({ page: 31, quote }), corpus).status).toBe('rejected')
+      expect(verify(draft({ page: 30, quote }), corpus).status).toBe('rejected')
+    }
+  })
+
+  it('still verifies a quote that starts on a number when the boundary is clean', () => {
+    expect(verify(draft({ quote: '1 % av entreprenadsumman' }), afCorpus()).status).toBe('verified')
+    expect(verify(draft({ quote: '20 000 kronor' }), afCorpus()).status).toBe('verified')
+  })
+
   it('rejects a quote when one number changes, even if that number is elsewhere on the page', () => {
     const result = verify(draft({ quote: VITE_WRONG_NUMBER }), afCorpus())
     expect(result).toMatchObject({

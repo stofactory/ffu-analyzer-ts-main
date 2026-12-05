@@ -143,13 +143,39 @@ function align(quoteTokens: string[], window: string[]): boolean {
   return true
 }
 
+function isLetterOrDigit(char: string): boolean {
+  return /[\p{L}\p{N}]/u.test(char)
+}
+
+function isDigit(char: string | undefined): boolean {
+  return char !== undefined && /\p{Nd}/u.test(char)
+}
+
+// An exact hit needs a non-letter, non-digit boundary. A comma or dot glued to a digit is part of the number, so "1" does not match "11" or "1,5".
+function boundedExact(page: string, quote: string): boolean {
+  if (!quote) return false
+  let from = 0
+  while (from <= page.length - quote.length) {
+    const at = page.indexOf(quote, from)
+    if (at < 0) return false
+    const end = at + quote.length
+    const before = at > 0 ? page[at - 1] : ''
+    const after = end < page.length ? page[end] : ''
+    const beforeOk = before === '' || (!isLetterOrDigit(before) && !((before === ',' || before === '.') && isDigit(page[at])))
+    const afterOk = after === '' || (!isLetterOrDigit(after) && !((after === ',' || after === '.') && isDigit(page[end + 1])))
+    if (beforeOk && afterOk) return true
+    from = at + 1
+  }
+  return false
+}
+
 function pageMatches(quote: string, page: string): boolean {
-  return page.includes(quote) || nearMatch(quote, page)
+  return boundedExact(page, quote) || nearMatch(quote, page)
 }
 
 function locate(pages: readonly LocatedPage[], quote: string): LocatedPage | undefined {
   const ordered = [...pages].sort((a, b) => a.documentId.localeCompare(b.documentId) || a.page - b.page)
-  return ordered.find((page) => page.text.includes(quote)) ?? ordered.find((page) => nearMatch(quote, page.text))
+  return ordered.find((page) => boundedExact(page.text, quote)) ?? ordered.find((page) => nearMatch(quote, page.text))
 }
 
 function flatten(docs: readonly CorpusDocument[]): LocatedPage[] {
