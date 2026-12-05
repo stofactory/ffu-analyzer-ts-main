@@ -1,8 +1,22 @@
 import { v } from 'convex/values'
-import type { Doc } from './_generated/dataModel'
+import type { Doc, Id } from './_generated/dataModel'
 import type { MutationCtx } from './_generated/server'
-import { internalMutation, mutation, query } from './_generated/server'
+import { internalMutation, internalQuery, mutation, query } from './_generated/server'
 import { isNewerRevision, parseRevision } from './revisions'
+import { searchQueryText, buildSearchText } from './searchText'
+
+const SEARCH_HITS = 8
+const READ_PAGE_CAP = 5
+
+async function setPagesLatest(ctx: MutationCtx, documentId: Id<'documents'>, isLatest: boolean) {
+  const pages = await ctx.db
+    .query('pages')
+    .withIndex('by_documentId_and_page', (q) => q.eq('documentId', documentId))
+    .collect()
+  for (const page of pages) {
+    if (page.isLatest !== isLatest) await ctx.db.patch(page._id, { isLatest })
+  }
+}
 
 async function markFamilyLatest(ctx: MutationCtx, family: string) {
   const rows: Doc<'documents'>[] = []
@@ -18,7 +32,10 @@ async function markFamilyLatest(ctx: MutationCtx, family: string) {
   }
   for (const row of rows) {
     const isLatest = row._id === winner._id
-    if (row.isLatest !== isLatest) await ctx.db.patch(row._id, { isLatest })
+    if (row.isLatest !== isLatest) {
+      await ctx.db.patch(row._id, { isLatest })
+      await setPagesLatest(ctx, row._id, isLatest)
+    }
   }
 }
 
@@ -65,9 +82,55 @@ export const insert = internalMutation({
       revision: parsed.revision,
       isLatest: false,
     })
-    for (const page of pages) {
-      await ctx.db.insert('pages', { documentId, page: page.page, text: page.text })
-    }
     await markFamilyLatest(ctx, parsed.family)
+    const stored = await ctx.db.get(documentId)
+    const isLatest = stored?.isLatest === true
+    for (const page of pages) {
+      const searchText = buildSearchText(page.text)
+      await ctx.db.insert('pages', {
+        documentId,
+        page: page.page,
+        text: page.text,
+        isLatest,
+        ...(searchText ? { searchText } : {}),
+      })
+    }
+  },
+})
+
+export const searchPages = internalQuery({
+  args: { query: v.string() },
+  handler: async (ctx, { query }) => {
+    const prepared = searchQueryText(query)
+    if (!prepared) return []
+    const hits = await ctx.db
+      .query('pages')
+      .withSearchIndex('search_text', (q) => q.search('searchText', prepared).eq('isLatest', true))
+      .take(SEARCH_HITS)
+    const results: { documentId: Id<'documents'>; filename: string; page: number; text: string }[] = []
+    for (const hit of hits) {
+      const doc = await ctx.db.get(hit.documentId)
+      if (!doc || doc.isLatest === false) continue
+      results.push({ documentId: hit.documentId, filename: doc.filename, page: hit.page, text: hit.text })
+    }
+    return results
+  },
+})
+
+export const readPages = internalQuery({
+  args: { documentId: v.id('documents'), pages: v.array(v.number()) },
+  handler: async (ctx, { documentId, pages }) => {
+    const doc = await ctx.db.get(documentId)
+    if (!doc || doc.isLatest === false) return null
+    const wanted = [...new Set(pages.filter((page) => Number.isInteger(page) && page >= 1))].slice(0, READ_PAGE_CAP)
+    const found: { page: number; text: string }[] = []
+    for (const page of wanted) {
+      const row = await ctx.db
+        .query('pages')
+        .withIndex('by_documentId_and_page', (q) => q.eq('documentId', documentId).eq('page', page))
+        .unique()
+      if (row) found.push({ page: row.page, text: row.text })
+    }
+    return { filename: doc.filename, pages: found }
   },
 })

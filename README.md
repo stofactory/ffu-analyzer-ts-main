@@ -34,6 +34,22 @@ The browser uploads the PDFs. A deployment does not need a `data/` folder at bui
 
 The backend is in [convex](convex), the frontend is [src/main.tsx](src/main.tsx).
 
+## Page search
+
+Chat no longer sends a whole PDF to the model. `search_pages` queries a Convex search index on `pages.searchText`, limited to the current revision (`isLatest`), and returns the top 8 hits tagged `[file s. N]`. `read_pages` then reads at most 5 pages of one document. Each chat round logs `usage.prompt_tokens`.
+
+Convex splits on punctuation and does not stem, so ingest builds `searchText` first. Swedish stopwords are removed, a light stemmer folds inflections (`vecka`/`veckor`, `påbörjad`/`påbörjade`), and AMA codes are stored as hierarchical tokens (`DCB.212` becomes `dcb212 dcb21 dcb2`).
+
+A full AF is about 28k prompt tokens and a mängdbeskrivning about 45k, because the old tool appended the whole file. Page search keeps the prompt to the hits that answer the question, and the citation names a page.
+
+Measured on 2026-12-05 against a local Convex backend after ingesting the 28 PDFs in `data/` (566 pages, 26 current revisions). One `ffu.chat` call asked "Vilket vite gäller vid försening av entreprenaden i sin helhet?" The action log showed `prompt_tokens round=1 count=835` and `prompt_tokens round=2 count=6859` (two OpenAI completion calls). The answer was "1 % av entreprenadsumman för varje påbörjad vecka" and cited `[09.1 AF Ekalunds Industriområde.pdf s. 30]`. `pdftotext -f 30 -l 30` on that file shows AFC.511 with that rule, and the printed header is SIDA 30 (40).
+
+`pages.searchText` and `pages.isLatest` are optional, so rows already in a deployment still validate. Search returns nothing for those rows until the pages are ingested again.
+
+### Next
+
+Embeddings over the same pages, so a question can match a passage without sharing a stem. Keep the code tokens, so an AMA code still hits exactly.
+
 ## Evaluation
 
 `npm run eval` scores the questions in [eval/cases.json](eval/cases.json). It calls `api.ffu.chat`, the same action the Send button uses, through `ConvexHttpClient`, with an empty history. Each question is sent with the suffix `Svara kort. Ange källa med fil och sida.` so a citation can be scored. `--judge` stays off unless that flag is passed. The flag would call `gpt-5.4` once per case, and the script exits before any chat call if `OPENAI_API_KEY` is missing. There is no new runtime dependency. `CONVEX_URL` overrides the deployment. The default is the live backend below.
