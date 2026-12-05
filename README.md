@@ -42,9 +42,9 @@ npx convex env set OPENAI_API_KEY your-key-here
 npm run dev
 ```
 
-4. Open `http://localhost:5173`, choose the FFU PDFs, click `Process FFU`, then start chatting.
+4. Open `http://localhost:5173`, choose the FFU PDFs and the xlsx workbooks, click `Process FFU`, then start chatting.
 
-The browser uploads the PDFs. A deployment does not need a `data/` folder at build time.
+The browser uploads those files. A deployment does not need a `data/` folder at build time.
 
 The backend is in [convex](convex), the frontend is [src/main.tsx](src/main.tsx).
 
@@ -71,6 +71,16 @@ The last model call returns JSON `{ answer, citations }`. `answer` contains `[n]
 Normalization is NFKC, dash folding, line-end hyphenation, and collapsed whitespace. An exact quote on the cited page is `verified` when the hit starts and ends on a non-letter, non-digit boundary. A comma or dot followed by a digit is part of the number, so a quote that starts or ends inside a longer number is rejected. The same document on another page is `repaired_page`. Another document is `repaired_doc`. A newer revision in the family is `superseded`. Anything else, including a quote that changes one number, is `rejected`. A near-match is allowed only when every number in the quote appears on the page. Matching uses the document id.
 
 In the chat, `[n]` is a chip. It opens the stored PDF at `#page=N`. Repaired and superseded chips show a badge. `npm test` runs the Vitest matrix over short excerpts taken from the sample PDFs.
+
+## Workbooks
+
+Process FFU also accepts `.xlsx`. `extract` branches on the extension. PDFs still go through `unpdf`. Workbooks go through exceljs, which is what exposes `cell.fill.fgColor.argb`. The revised anbudsformulär marks changes with yellow `FFFFFF00`. A zip-and-XML walk would have to rebuild shared strings and style indexes to see that color. Theme fills (the grey input cells) are not treated as revisions.
+
+Each uploaded workbook is one document, same as a PDF, so a package of 28 PDFs and 3 workbooks is 31 documents. Sheets are not concatenated. A page starts with `Blad: <sheet>` and a row is `r826 [REV] beskrivning | m3 | 8650`. `[REV]` means a cell on that row has yellow `FFFF00`. The 10.1 sheet is split into pages under 11,000 characters so a search hit is not clipped at 12,000. A yellow row keeps the code line above it. After the files are stored, the newer workbook is compared with the older workbook in the same family. Rows match on code, or on description under that code, not on the Excel row number. When enhet or mängd changed, the revised row ends with `tidigare` and the previous value. A row is `[REV]` only when a cell is yellow. The same row also stays on the full-sheet page, so search can return it twice.
+
+Measured on the revised `13.1` workbook with exceljs: sheet `Handling 10.1 Mändförteckning M` is 130,223 characters before that comparison and has 31 `[REV]` rows. That count is the joined row lines after merged cells are written once and whitespace is collapsed. Checked against those rows: `r826` is bergschakt `8650 m3`, `r425` is `5000 st` for BFD.13 and `r428` names that code Stubbrytning. `r246 Byggstaket - BYGGSTÄNGSEL BASIC Söder och syd öst` is not yellow. The unrevised workbook has that description at `r247` with `1250 m`, so the revised row reads `tidigare 1250 m`. Sheet `5. Krav` keeps the pass/fail texts (including AFB.61). After merge dedup, 17 lines on that sheet are longer than 100 characters. A separate count of 48 long cells was not reproduced; no nonempty cell was dropped.
+
+Shipping this needs a re-ingest. The schema is unchanged. Rows already stored stay valid and simply have no workbook text until Process FFU runs again.
 
 ## Evaluation
 
@@ -152,7 +162,6 @@ The same command is the one in the after table. It needs `OPENAI_API_KEY` on the
 
 - A bid/no-bid risk report. Two conflicts were checked with `pdftotext -layout -f N -l N` on 2026-12-05. The printed `SIDA` header matched the PDF page index. On `10.1` rev. 2025-05-13, page 22 continues BFB.1 with "I konto ingår mängd och ersättning för BFD.12", and page 23 is BFD.12 stubbrytning: the text says "Mängd och ersättning ingår i konto BFB.1" while the mängd column on that row is 5000 st. The bill is ej prissatt, so the à-pris cell is empty. In `09.1 AF`, page 7 lists "10.1 Ej prissatt mängdförteckning Mark och VA, daterad 2025-02-13". That revised bill's title block still prints DATUM 2025-02-13 and ÄNDRINGSDATUM 2025-05-13. The 10.1 copy with no revision in the filename prints DATUM 2025-02-13 and no ändringsdatum on page 1.
 - Typed extraction of AF facts, so dates, viten, and amounts are records instead of only chat prose.
-- Ingest the three xlsx files in the sample (`13.1` twice, and `13.20`). The upload button still accepts PDFs only, so the anbudsformulär and the yellow revision marks are not in the corpus.
 - Streaming answers, and traces for each tool round.
 - Embeddings over the same pages, for compounds and paraphrases the stemmer misses. Keep the AMA code tokens. See Page search.
 - Struck-text detection on the revised mängdbeskrivning. The revision filter does not read strike-through.

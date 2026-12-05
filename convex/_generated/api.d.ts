@@ -14,6 +14,8 @@ import type * as ffu from "../ffu.js";
 import type * as revisions from "../revisions.js";
 import type * as searchText from "../searchText.js";
 import type * as titleBlock from "../titleBlock.js";
+import type * as xlsxRead from "../xlsxRead.js";
+import type * as xlsxSheet from "../xlsxSheet.js";
 
 import type {
   ApiFromModules,
@@ -28,6 +30,8 @@ declare const fullApi: ApiFromModules<{
   revisions: typeof revisions;
   searchText: typeof searchText;
   titleBlock: typeof titleBlock;
+  xlsxRead: typeof xlsxRead;
+  xlsxSheet: typeof xlsxSheet;
 }>;
 
 /**

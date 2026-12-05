@@ -41,8 +41,10 @@ type Citation = {
 
 type ChatMessage = { role: 'user'; content: string } | { role: 'assistant'; answer: string; citations: Citation[] }
 
-function isPdf(file: File) {
-  return file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf')
+function isUpload(file: File) {
+  const name = file.name.toLowerCase()
+  return file.type === 'application/pdf' || name.endsWith('.pdf') || name.endsWith('.xlsx')
+    || file.type === 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
 }
 
 function badgeFor(status: Citation['status']): string | null {
@@ -103,6 +105,7 @@ function App() {
   const clear = useMutation(api.documents.clear)
   const generateUploadUrl = useMutation(api.documents.generateUploadUrl)
   const extract = useAction(api.ffu.extract)
+  const applyWorkbookDiff = useAction(api.ffu.applyWorkbookDiff)
   const chat = useAction(api.ffu.chat)
   const pageCount = docs?.reduce((sum, doc) => sum + (doc.pageCount ?? 0), 0) ?? 0
   const pdfFor = (documentId: string) => docs?.find((doc) => doc._id === documentId)?.pdf
@@ -122,6 +125,7 @@ function App() {
         }
       }
       await Promise.all(Array.from({ length: Math.min(8, files.length) }, worker))
+      await applyWorkbookDiff({})
       setStatus('ok')
     } catch (e) {
       setStatus(String(e))
@@ -155,13 +159,13 @@ function App() {
       <div style={ui.app}>
         <input
           type="file"
-          accept="application/pdf,.pdf"
+          accept="application/pdf,.pdf,.xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
           multiple
-          onChange={(e) => setFiles(Array.from(e.target.files ?? []).filter(isPdf))}
+          onChange={(e) => setFiles(Array.from(e.target.files ?? []).filter(isUpload))}
           style={ui.field}
         />
         <button onClick={processFfu} disabled={processing || files.length === 0} style={ui.field}>Process FFU</button>
-        <div>{files.length} PDF(s) selected. {status && `${status}: `}{docs?.length ?? 0} document(s) processed, {pageCount} page(s)</div>
+        <div>{files.length} file(s) selected. {status && `${status}: `}{docs?.length ?? 0} document(s) processed, {pageCount} page(s)</div>
         <div style={ui.chat}>
           {messages.map((message, i) =>
             message.role === 'user' ? (

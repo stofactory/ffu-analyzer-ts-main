@@ -7,8 +7,9 @@ import { api, internal } from './_generated/api'
 import type { Doc, Id } from './_generated/dataModel'
 import { action } from './_generated/server'
 import { verify, type CitationDraft, type CorpusDocument, type VerifiedCitation } from './citations'
-import { documentsForChat } from './revisions'
+import { documentsForChat, isNewerRevision } from './revisions'
 import { stripRepeatedTitleBlock } from './titleBlock'
+import { xlsxPages } from './xlsxRead'
 
 const READ_PAGE_CAP = 5
 const PAGE_TEXT_CAP = 12000
@@ -92,6 +93,12 @@ function documentName(filename: string): string {
   return base.normalize('NFC')
 }
 
+async function pdfPages(bytes: Uint8Array): Promise<string[]> {
+  const pdf = await getDocumentProxy(bytes)
+  const { text } = await extractText(pdf, { mergePages: false })
+  return text
+}
+
 type CheckedPage = { documentId: string; page: number; text: string }
 
 function remember(checked: CheckedPage[], documentId: string, page: number, text: string) {
@@ -151,6 +158,7 @@ function finalPrompt(checked: readonly CheckedPage[], docs: readonly Doc<'docume
     'Return the final answer as JSON matching the schema.',
     'answer is the Swedish reply in plain text, not markdown, with [n] markers starting at 1.',
     'Each citation quotes one checked page, verbatim, at most 25 words.',
+    'For a workbook row, include the rN id and the tidigare value when that row has one. Cite every [REV] line that has a unit and a number, every tidigare row, and the neighbouring line that writes the same code and its description.',
     'Copy documentId and page from the list below. Do not use a filename as documentId.',
     lines.length ? `Pages checked:\n${lines.join('\n')}` : 'No pages were checked. citations must be an empty array.',
   ].join('\n')
@@ -164,9 +172,14 @@ export const extract = action({
     try {
       const stored = await ctx.storage.get(file)
       if (!stored) throw new Error(`Missing upload for ${name}`)
-      const pdf = await getDocumentProxy(new Uint8Array(await stored.arrayBuffer()))
-      const { text } = await extractText(pdf, { mergePages: false })
-      const pages = stripRepeatedTitleBlock(text)
+      const bytes = new Uint8Array(await stored.arrayBuffer())
+      const lower = name.toLowerCase()
+      const pages = lower.endsWith('.xlsx')
+        ? await xlsxPages(bytes)
+        : lower.endsWith('.pdf')
+          ? stripRepeatedTitleBlock(await pdfPages(bytes))
+          : null
+      if (!pages) throw new Error(`Unsupported file ${name}`)
       textId = await ctx.storage.store(new Blob([pages.join('\n\n')], { type: 'text/plain' }))
       await ctx.runMutation(internal.documents.insert, {
         filename: name,
@@ -199,6 +212,8 @@ export const chat = action({
       catalog,
       'Each listed file is the current revision in its family. A replaces note names the older file and its document id. That older file is not current.',
       'Search in Swedish with search_pages. Try word stems: the index stores stems and does not inflect (vite, påbörj, veck, försening). Use a few terms. AMA codes such as AFC.511 and DCB.212 are indexed.',
+      'Excel workbooks are in the same list. A page starts with `Blad: <sheet>`. Name that sheet in the answer. A line `r826 [REV] beskrivning | m3 | 8650` is Excel row 826. [REV] means a yellow cell on that row. When enhet or mängd differs from the replaced workbook, the row ends with `tidigare` and the previous value, such as `tidigare 1250 m`, including a quantity that became blank. That row is [REV] only when a cell is yellow.',
+      'A changed quantity is a [REV] row that shows an enhet and a mängd, and also a row that ends with `tidigare`. Include both. A new amount has [REV] and no tidigare. A mängd that became blank has tidigare and is not [REV]. A [REV] line with a unit such as m, m2, m3, or st is a changed quantity even when the text says the amount belongs to another code. Also quote the neighbouring line that writes that code and its description. Search `revidering` and read the whole hit before answering. The quote is a contiguous part of the row, with the rN id and `tidigare` when the line has it.',
       'search_pages returns the top 8 hits tagged [file s. N] with a documentId. read_pages reads at most 5 pages. Pass documentId and the page numbers from a hit.',
       'Answer only from pages the tools returned. Do not invent tender facts.',
       'When the tools are done, write plain text, not markdown, with [n] markers, n starting at 1. A citation quotes that page verbatim, at most 25 words, and copies documentId from the tool result.',
@@ -209,7 +224,7 @@ export const chat = action({
         type: 'function',
         function: {
           name: 'search_pages',
-          description: 'Search the current revision of each FFU. Write the query in Swedish and try word stems. Every returned hit is tagged [file s. N] and includes documentId. At most 8 hits.',
+          description: 'Search the current revision of each FFU. Write the query in Swedish and try word stems. Workbook lines start with rN. [REV] is a yellow cell. `tidigare` is the previous enhet or mängd. Every returned hit is tagged [file s. N] and includes documentId. At most 8 hits.',
           parameters: { type: 'object', properties: { query: { type: 'string' } }, required: ['query'] },
         },
       },
@@ -288,5 +303,56 @@ export const chat = action({
     } catch (e) {
       return { answer: String(e), citations: [] }
     }
+  },
+})
+
+function newerDocument(rows: Doc<'documents'>[]): Doc<'documents'> {
+  let winner = rows[0]
+  for (const row of rows) {
+    if (isNewerRevision({ revision: row.revision, createdAt: row._creationTime }, { revision: winner.revision, createdAt: winner._creationTime })) {
+      winner = row
+    }
+  }
+  return winner
+}
+
+// After the package is stored, write the previous enhet and mängd onto the newer workbook.
+// Extract runs one file at a time, so the older file may not exist until the batch finishes.
+export const applyWorkbookDiff = action({
+  args: {},
+  returns: v.null(),
+  handler: async (ctx): Promise<null> => {
+    const docs: Doc<'documents'>[] = await ctx.runQuery(api.documents.list, {})
+    const groups = new Map<string, Doc<'documents'>[]>()
+    for (const doc of docs) {
+      if (!doc.family || !doc.filename.toLowerCase().endsWith('.xlsx')) continue
+      const list = groups.get(doc.family) ?? []
+      list.push(doc)
+      groups.set(doc.family, list)
+    }
+    for (const group of groups.values()) {
+      if (group.length < 2) continue
+      const latest = newerDocument(group)
+      const previous = newerDocument(group.filter((doc) => doc._id !== latest._id))
+      if (!latest.pdf || !previous.pdf) continue
+      const latestFile = await ctx.storage.get(latest.pdf)
+      const previousFile = await ctx.storage.get(previous.pdf)
+      if (!latestFile || !previousFile) continue
+      const pages = await xlsxPages(new Uint8Array(await latestFile.arrayBuffer()), new Uint8Array(await previousFile.arrayBuffer()))
+      let textId: Id<'_storage'> | undefined
+      try {
+        textId = await ctx.storage.store(new Blob([pages.join('\n\n')], { type: 'text/plain' }))
+        await ctx.runMutation(internal.documents.replacePages, {
+          documentId: latest._id,
+          text: textId,
+          pageCount: pages.length,
+          pages: pages.map((pageText, index) => ({ page: index + 1, text: pageText })),
+        })
+      } catch (error) {
+        if (textId) await ctx.storage.delete(textId)
+        throw error
+      }
+    }
+    return null
   },
 })
