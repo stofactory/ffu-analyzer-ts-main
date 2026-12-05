@@ -303,6 +303,8 @@ function App() {
   )
 }
 
+const deploymentUrl = import.meta.env.VITE_CONVEX_URL?.replace(/\/+$/, '')
+
 createRoot(document.getElementById('root')!).render(
-  <ConvexProvider client={new ConvexReactClient(import.meta.env.VITE_CONVEX_URL)}><App /></ConvexProvider>,
+  <ConvexProvider client={new ConvexReactClient(deploymentUrl)}><App /></ConvexProvider>,
 )
