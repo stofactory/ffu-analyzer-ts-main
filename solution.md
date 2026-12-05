@@ -41,3 +41,9 @@ Why. Someone opening the repo can see what the live app is meant to do, and whic
 What changed. Process FFU now accepts the Excel workbooks as well as the PDFs. After the files are stored, the newer workbook is compared with the older copy. Rows match on the code, or on the description under that code. When the unit or the mängd changed, the new row ends with the previous value. A cleared mängd still shows the old value. A yellow cell is what marks the row as a revision.
 
 Why. A reviewer can ask what changed in the revision and see the old mängd next to the new one, checked the same way as a quote from a PDF page.
+
+## STO-73
+
+What changed. The chat used to decide the shape of the answer on its own. It now follows a short set of rules. It answers only from the documents in the list, and it says when those documents do not give the fact. A wide question, such as an overview, stays around 150 words and then offers two or three things to look up next. A narrow question is one or two sentences and starts with the fact. The reply is plain text, in the same language as the question, and Swedish terms stay as they are. A number or a date is named as the document and the section, for example AF, AFC.511, and the numbered marker is still checked against the page. Each file in the list also shows how many pages it has, when that number was stored. The rules for Swedish search words, the current revision, Excel rows, and reading only a few pages are unchanged.
+
+Why. An estimator on the live app wants the fact and where it came from, not a long write-up they have to skim.
