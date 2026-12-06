@@ -102,3 +102,11 @@ There was no way to tell whether a later change still got the right fact from th
 - One question must not invent a tender deadline when the documents only point at Tendsign.
 
 The path from one question to a pass or a fail is in [how-the-eval-works.md](how-the-eval-works.md). That file also has the recorded runs. The latest local run, on 6 December 2026, passed 10 of 13 cases. The raw replies are gitignored. The tables in that file are the record a reviewer can read.
+
+## What I would build if I had more time
+1. Make UI improvements
+  a. Add a chat side view for PDF citations. When the user clicks on this, instead of opening a new window with the PDF, it shows it right there.
+  b. Create threads of conversations about an specific topic
+2. Add semantic search instead of lexical
+3. Show a tender sheet before the first question. Pull the facts an estimator needs on one screen: the entreprenadform, the dates, the vite, the insurance amounts, the work left out, and which revision is current. The eval already defines those facts. Chat stays for the follow-up.
+4. Have the server write the quote and the source line. Take the quote from the page that was read, and append the file and the page to the answer. The three cases that still fail already reach the right document and then drop a clause or a second file.
