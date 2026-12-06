@@ -13,7 +13,7 @@ An answer names a page of the current document, and the server checks the quote 
 
 The first version merged each PDF into one string, deleted the file, and sent that string to the model. Nothing in the answer could point at a page, and the two copies of 10.1 mängdbeskrivning were both visible. The work on main is there so a reviewer can see the source, the page, and the version.
 
-**Pages.** `ffu.extract` stores one `pages` row per PDF page and keeps the original PDF. A fresh ingest of the 28 PDFs is 566 pages. That count is in the 5 December local run in [how-the-eval-works.md](how-the-eval-works.md). Filenames are normalized to NFC. The title block repeated on each page is stripped before the text is stored. A citation chip opens the stored PDF at `#page=N`.
+**Pages.** `ffu.extract` stores one `pages` row per PDF page and keeps the original PDF. A fresh ingest of the 28 PDFs is 566 pages. That count is in the 5 December local run in [how-the-eval-works.md](how-the-eval-works.md). Filenames are normalized to NFC. The title block repeated on each page is stripped before the text is stored. A citation chip opens the stored page in the app and highlights the quote.
 
 **Versions.** 10.1 mängdbeskrivning and 6.3 MER avsteg each ship as two files. Ingest sets `family`, `revision`, and `isLatest`. Chat and search use the current revision. The older file appears only in a replaces note. The byggstängsel difference between those two bills is in the gold-label table in [how-the-eval-works.md](how-the-eval-works.md).
 
@@ -70,7 +70,7 @@ The last model call returns JSON `{ answer, citations }`. `answer` contains `[n]
 
 Normalization is NFKC, dash folding, line-end hyphenation, and collapsed whitespace. An exact quote on the cited page is `verified` when the hit starts and ends on a non-letter, non-digit boundary. A comma or dot followed by a digit is part of the number, so a quote that starts or ends inside a longer number is rejected. The same document on another page is `repaired_page`. Another document is `repaired_doc`. A newer revision in the family is `superseded`. Anything else, including a quote that changes one number, is `rejected`. A near-match is allowed only when every number in the quote appears on the page. Matching uses the document id.
 
-In the chat, `[n]` is a chip. It opens the stored PDF at `#page=N`. Repaired and superseded chips show a badge. `npm test` runs the Vitest matrix over short excerpts taken from the sample PDFs.
+In the chat, `[n]` is a chip. It opens that stored page in the app and highlights the quote. Repaired and superseded chips show a badge. A rejected chip is not a link. `npm test` runs the Vitest matrix over short excerpts taken from the sample PDFs.
 
 ## Workbooks
 

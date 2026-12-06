@@ -1,18 +1,11 @@
 import { ConvexProvider, ConvexReactClient, useAction, useMutation, useQuery } from 'convex/react'
-import { FormEvent, ReactNode, useEffect, useRef, useState } from 'react'
+import { FormEvent, useEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { api } from '../convex/_generated/api'
 import type { Id } from '../convex/_generated/dataModel'
+import { quoteSpan } from '../convex/citations'
+import { AnswerText, SourcePage, citesForPage, type Citation } from './sourceView'
 import './app.css'
-
-type Citation = {
-  n: number
-  documentId: string
-  page: number
-  quote: string
-  status: 'verified' | 'repaired_page' | 'repaired_doc' | 'superseded' | 'rejected'
-  note: string
-}
 
 type ChatMessage =
   | { role: 'user'; content: string }
@@ -25,7 +18,15 @@ type LoadedDoc = {
   filename: string
   pageCount?: number
   isLatest?: boolean
-  pdf?: Id<'_storage'>
+}
+
+type OpenedSource = {
+  documentId: string
+  page: number
+  quote: string
+  answerIndex: number
+  n: number
+  note: string
 }
 
 function count(n: number, one: string, many: string) {
@@ -42,13 +43,6 @@ function isUpload(file: File) {
     || file.type === 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
 }
 
-function markFor(status: Citation['status']): string | null {
-  if (status === 'repaired_page' || status === 'repaired_doc') return 'repaired'
-  if (status === 'superseded') return 'superseded'
-  if (status === 'rejected') return 'rejected'
-  return null
-}
-
 function documentMeta(doc: LoadedDoc): string {
   const parts: string[] = []
   if (typeof doc.pageCount === 'number') parts.push(count(doc.pageCount, 'page', 'pages'))
@@ -56,54 +50,12 @@ function documentMeta(doc: LoadedDoc): string {
   return parts.join(' · ')
 }
 
-function CitationChip({ citation, pdf, filename }: { citation: Citation; pdf?: Id<'_storage'>; filename?: string }) {
-  const url = useQuery(api.documents.getUrl, pdf ? { pdf } : 'skip')
-  const mark = markFor(citation.status)
-  const href = citation.status !== 'rejected' && url ? `${url}#page=${citation.page}` : undefined
-  const title = [citation.note, citation.quote].filter(Boolean).join(' — ')
-  const label = [`Source ${citation.n}`, `page ${citation.page}`, filename, mark].filter(Boolean).join(', ')
-  const body = (
-    <>
-      <span>[{citation.n}]</span>
-      <span>s. {citation.page}</span>
-      {mark ? <span className="chip-mark">{mark}</span> : null}
-    </>
-  )
-  if (!href) {
-    return <span className={`chip status-${citation.status}`} title={title} aria-label={label}>{body}</span>
-  }
-  return (
-    <a className={`chip status-${citation.status}`} href={href} target="_blank" rel="noreferrer" title={title} aria-label={label}>
-      {body}
-    </a>
-  )
-}
-
-function AnswerText({ answer, citations, pdfFor, nameFor }: {
-  answer: string
-  citations: Citation[]
-  pdfFor: (documentId: string) => Id<'_storage'> | undefined
-  nameFor: (documentId: string) => string | undefined
-}) {
-  const parts = answer.split(/\[(\d+)\]/g)
-  const mentioned = new Set<number>()
-  const body: ReactNode[] = parts.map((part, index) => {
-    if (index % 2 === 0) return <span key={index}>{part}</span>
-    const n = Number(part)
-    mentioned.add(n)
-    const citation = citations.find((item) => item.n === n)
-    if (!citation) return <span key={index}>[{part}]</span>
-    return <CitationChip key={index} citation={citation} pdf={pdfFor(citation.documentId)} filename={nameFor(citation.documentId)} />
-  })
-  const extra = citations.filter((citation) => !mentioned.has(citation.n))
-  return (
-    <>
-      {body}
-      {extra.map((citation) => (
-        <CitationChip key={`extra-${citation.n}`} citation={citation} pdf={pdfFor(citation.documentId)} filename={nameFor(citation.documentId)} />
-      ))}
-    </>
-  )
+function focusAnswer(index: number) {
+  const el = document.getElementById(`answer-${index}`)
+  if (!el) return
+  const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  el.scrollIntoView({ block: 'center', behavior: reduce ? 'auto' : 'smooth' })
+  if (el instanceof HTMLElement) el.focus()
 }
 
 function App() {
@@ -117,8 +69,14 @@ function App() {
   const [input, setInput] = useState('')
   const [thinking, setThinking] = useState(false)
   const [messages, setMessages] = useState<ChatMessage[]>([])
+  const [opened, setOpened] = useState<OpenedSource | null>(null)
+  const [viewPage, setViewPage] = useState(1)
   const chatRef = useRef<HTMLDivElement>(null)
   const docs = useQuery(api.documents.list, {})
+  const sourcePage = useQuery(
+    api.documents.getPage,
+    opened ? { documentId: opened.documentId as Id<'documents'>, page: viewPage } : 'skip',
+  )
   const clear = useMutation(api.documents.clear)
   const generateUploadUrl = useMutation(api.documents.generateUploadUrl)
   const extract = useAction(api.ffu.extract)
@@ -127,8 +85,19 @@ function App() {
   const loaded = (docs ?? []) as LoadedDoc[]
   const pageCount = loaded.reduce((sum, doc) => sum + (doc.pageCount ?? 0), 0)
   const olderCount = loaded.filter((doc) => doc.isLatest === false).length
-  const pdfFor = (documentId: string) => loaded.find((doc) => doc._id === documentId)?.pdf
   const nameFor = (documentId: string) => loaded.find((doc) => doc._id === documentId)?.filename
+  const openCitation = (citation: Citation, answerIndex: number) => {
+    if (citation.status === 'rejected') return
+    setOpened({
+      documentId: citation.documentId,
+      page: citation.page,
+      quote: citation.quote,
+      answerIndex,
+      n: citation.n,
+      note: citation.status === 'verified' ? '' : citation.note,
+    })
+    setViewPage(citation.page)
+  }
   const selectionKey = files.map(fileKey).join('|')
   const selectionPending = files.length > 0 && selectionKey !== processedKey
   const sortedDocs = loaded.slice().sort((a, b) => a.filename.localeCompare(b.filename, 'sv', { numeric: true }))
@@ -148,6 +117,7 @@ function App() {
     setReadCount(0)
     setFileTotal(total)
     setFailure('')
+    setOpened(null)
     try {
       await clear()
       const queue = [...files]
@@ -210,12 +180,15 @@ function App() {
       ? `${count(loaded.length, 'document', 'documents')}, ${count(pageCount, 'page', 'pages')}. Older copies stay in the list and are left out of answers.`
       : `${count(loaded.length, 'document', 'documents')}, ${count(pageCount, 'page', 'pages')}.`
 
+  const readyPage = sourcePage != null && sourcePage.page === viewPage ? sourcePage : null
+  const pageSpan = readyPage && opened && viewPage === opened.page ? quoteSpan(readyPage.text, opened.quote) : null
+
   return (
-    <div className="page">
+    <div className={opened ? 'page has-source' : 'page'}>
       <main className="app">
         <header className="mast">
           <h1>FFU Analyzer</h1>
-          <p>Ask a processed tender package. A source mark opens the page it came from.</p>
+          <p>Ask a processed tender package. A source mark opens that page here and highlights the quoted text.</p>
         </header>
 
         <section className="block" aria-labelledby="package-heading">
@@ -266,7 +239,7 @@ function App() {
                 {docs === undefined ? (
                   <p>Loading the package.</p>
                 ) : loaded.length > 0 ? (
-                  <p>Ask about the loaded documents. Answers cite a page, and that mark opens it.</p>
+                  <p>Ask about the loaded documents. A source mark opens that page here.</p>
                 ) : (
                   <>
                     <p>No questions yet.</p>
@@ -279,8 +252,19 @@ function App() {
               message.role === 'user' ? (
                 <div key={i} className="msg user">{message.content}</div>
               ) : (
-                <div key={i} className={message.failed ? 'msg assistant failed' : 'msg assistant'}>
-                  <AnswerText answer={message.answer} citations={message.citations} pdfFor={pdfFor} nameFor={nameFor} />
+                <div
+                  key={i}
+                  id={`answer-${i}`}
+                  tabIndex={-1}
+                  className={message.failed ? 'msg assistant failed' : 'msg assistant'}
+                >
+                  <AnswerText
+                    answer={message.answer}
+                    citations={message.citations}
+                    nameFor={nameFor}
+                    openN={opened?.answerIndex === i ? opened.n : null}
+                    onOpen={(citation) => openCitation(citation, i)}
+                  />
                 </div>
               ),
             )}
@@ -299,6 +283,33 @@ function App() {
           </form>
         </section>
       </main>
+      {opened && (
+        <SourcePage
+          filename={readyPage ? readyPage.filename : (nameFor(opened.documentId) ?? 'Document')}
+          page={viewPage}
+          pageCount={readyPage ? readyPage.pageCount : null}
+          text={readyPage?.text ?? ''}
+          older={readyPage?.isLatest === false}
+          quote={viewPage === opened.page ? opened.quote : ''}
+          span={pageSpan}
+          note={viewPage === opened.page ? opened.note : ''}
+          cites={citesForPage(messages, opened.documentId, viewPage)}
+          active={{ answerIndex: opened.answerIndex, n: opened.n }}
+          loading={sourcePage === undefined || (sourcePage !== null && sourcePage.page !== viewPage)}
+          missing={sourcePage === null}
+          onPage={setViewPage}
+          onBack={() => focusAnswer(opened.answerIndex)}
+          onClose={() => setOpened(null)}
+          onSelect={(cite) => {
+            const message = messages[cite.answerIndex]
+            if (!message || message.role !== 'assistant') return
+            const citation = message.citations.find((item) => item.n === cite.n)
+            if (!citation) return
+            openCitation(citation, cite.answerIndex)
+            focusAnswer(cite.answerIndex)
+          }}
+        />
+      )}
     </div>
   )
 }

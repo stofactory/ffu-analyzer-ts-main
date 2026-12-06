@@ -49,6 +49,37 @@ export const getUrl = query({
   handler: (ctx, { pdf }) => ctx.storage.getUrl(pdf),
 })
 
+export const getPage = query({
+  args: { documentId: v.id('documents'), page: v.number() },
+  returns: v.union(
+    v.null(),
+    v.object({
+      filename: v.string(),
+      page: v.number(),
+      pageCount: v.union(v.number(), v.null()),
+      isLatest: v.union(v.boolean(), v.null()),
+      text: v.string(),
+    }),
+  ),
+  handler: async (ctx, { documentId, page }) => {
+    if (!Number.isInteger(page) || page < 1) return null
+    const doc = await ctx.db.get(documentId)
+    if (!doc) return null
+    const row = await ctx.db
+      .query('pages')
+      .withIndex('by_documentId_and_page', (q) => q.eq('documentId', documentId).eq('page', page))
+      .unique()
+    if (!row) return null
+    return {
+      filename: doc.filename,
+      page: row.page,
+      pageCount: doc.pageCount ?? null,
+      isLatest: doc.isLatest ?? null,
+      text: row.text,
+    }
+  },
+})
+
 export const generateUploadUrl = mutation({
   args: {},
   handler: (ctx) => ctx.storage.generateUploadUrl(),

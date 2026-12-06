@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { verify, type CitationDraft, type CorpusDocument } from './citations'
+import { normalizeCitationText, quoteSpan, verify, type CitationDraft, type CorpusDocument } from './citations'
 import { parseRevision } from './revisions'
 
 // Excerpts below were read from the PDF page they name.
@@ -177,6 +177,57 @@ describe('verify', () => {
       page: 30,
       note: 'Quote is longer than 25 words.',
     })
+  })
+
+  it('marks the stored words a verified quote came from', () => {
+    const samples = [
+      AF_PAGE_30,
+      'Nätägare – Fjärrvärme:',
+      'övergångsresistans, < 100 Ω. Arbets-\ngivaren hos Leverantören',
+      'brukas ner per 100 m² växtbädd',
+      'u\u0308',
+      'foo\u00ADbar',
+    ]
+    for (const sample of samples) {
+      const quote = normalizeCitationText(sample)
+      const span = quoteSpan(sample, quote)
+      expect(span, sample).not.toBeNull()
+      expect(normalizeCitationText(sample.slice(span!.start, span!.end))).toBe(quote)
+    }
+
+    const vite = quoteSpan(AF_PAGE_30, VITE_QUOTE)
+    expect(vite).not.toBeNull()
+    expect(normalizeCitationText(AF_PAGE_30.slice(vite!.start, vite!.end))).toBe(normalizeCitationText(VITE_QUOTE))
+    expect(AF_PAGE_30.slice(vite!.start, vite!.end)).not.toContain('sin helhet')
+
+    const joined = quoteSpan(AF_PAGE_30, 'Gäller både för-, slutoch garantibesiktning.')
+    expect(joined).not.toBeNull()
+    expect(AF_PAGE_30.slice(joined!.start, joined!.end)).toContain('slut-\noch')
+
+    const dashed = quoteSpan('Nätägare – Fjärrvärme:', 'Nätägare - Fjärrvärme')
+    expect(dashed).not.toBeNull()
+    expect('Nätägare – Fjärrvärme:'.slice(dashed!.start, dashed!.end)).toBe('Nätägare – Fjärrvärme')
+
+    const squared = quoteSpan('brukas ner per 100 m² växtbädd', 'per 100 m2')
+    expect(squared).not.toBeNull()
+    expect('brukas ner per 100 m² växtbädd'.slice(squared!.start, squared!.end)).toBe('per 100 m²')
+
+    const hyphen = quoteSpan('övergångsresistans, < 100 Ω. Arbets-\ngivaren hos Leverantören', '100 Ω. Arbetsgivaren')
+    expect(hyphen).not.toBeNull()
+    expect(normalizeCitationText('övergångsresistans, < 100 Ω. Arbets-\ngivaren hos Leverantören'.slice(hyphen!.start, hyphen!.end))).toBe(
+      normalizeCitationText('100 Ω. Arbetsgivaren'),
+    )
+
+    const typo = quoteSpan(AF_PAGE_30, VITE_TYPO)
+    expect(typo).not.toBeNull()
+    const typoSlice = AF_PAGE_30.slice(typo!.start, typo!.end)
+    expect(typoSlice).toContain('entreprenadsumman')
+    expect(typoSlice).not.toContain('entreprenadsummman')
+
+    expect(quoteSpan('Vite utgår med 11 %.', '1')).toBeNull()
+    const clean = quoteSpan('Vite utgår med 1 %.', '1')
+    expect(clean).not.toBeNull()
+    expect('Vite utgår med 1 %.'.slice(clean!.start, clean!.end)).toBe('1')
   })
 
   it('does not treat a filename-shaped id as the document that holds the quote', () => {
