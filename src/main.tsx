@@ -266,12 +266,27 @@ function App() {
 
   return (
     <div className={opened ? 'page has-source' : 'page'}>
-      <main className="app">
-        <header className="mast">
-          <h1>FFU Analyzer</h1>
+      <header className="mast">
+        <div className="mast-inner">
+          <div className="brand">
+            <svg className="mark" viewBox="0 0 48 26" width="48" height="26" aria-hidden="true">
+              <rect x="1" y="2" width="14" height="6" fill="#FF1E00" />
+              <rect x="17" y="2" width="14" height="6" fill="#FF1E00" />
+              <rect x="33" y="2" width="14" height="6" fill="#FF1E00" />
+              <rect x="1" y="10" width="6" height="6" fill="#FF1E00" />
+              <rect x="9" y="10" width="14" height="6" fill="#FF1E00" />
+              <rect x="25" y="10" width="14" height="6" fill="#FF1E00" />
+              <rect x="41" y="10" width="6" height="6" fill="#FF1E00" />
+              <rect x="1" y="18" width="14" height="6" fill="#FF1E00" />
+              <rect x="17" y="18" width="14" height="6" fill="#FF1E00" />
+              <rect x="33" y="18" width="14" height="6" fill="#FF1E00" />
+            </svg>
+            <h1>FFU Analyzer</h1>
+          </div>
           <p>Ask a processed tender package. A source mark opens that page here and highlights the quoted text.</p>
-        </header>
-
+        </div>
+      </header>
+      <main className="app">
         <section className="block" aria-labelledby="package-heading">
           <h2 id="package-heading">Package</h2>
           <label className="picker">

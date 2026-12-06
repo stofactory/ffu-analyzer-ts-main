@@ -120,3 +120,14 @@ A source mark opens the page in the app.
 - If the file cannot be drawn, the quote stays on screen and the chat stays up.
 - Previous and next page stay in the same file.
 - The panel lists the answers in this chat that cite the page on screen. Back to answer returns to that answer.
+
+## STO-75
+
+The chat, the page viewer, and the upload screen now follow Brickanta’s look.
+
+- The bar at the top is cream, with a red stacked-brick mark and the title in Platypi. Buttons and source marks use Tektur.
+- Process FFU, Send, and Back to answer stay the one red control on each of those screens.
+- Answers, quotes, and file names stay on a cream surface so a cited page is still easy to read.
+- The colors and the two font families were read from the public homepage stylesheet. The mark is drawn in the app. No font files were added.
+
+The same actions are still there. You still load a package, ask a question, and open the page a source mark points to.
