@@ -474,6 +474,16 @@ button.chip.chip-open {
   overflow-wrap: anywhere;
 }
 
+.pdf-frame {
+  display: block;
+  width: 100%;
+  height: min(70vh, 48rem);
+  margin-top: 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: 0.25rem;
+  background: #fff;
+}
+
 mark.quote {
   background: #f3e3a1;
   color: inherit;

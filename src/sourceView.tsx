@@ -1,5 +1,4 @@
-import { useEffect, useRef } from 'react'
-import { quoteSpan } from '../convex/citations'
+import { useEffect } from 'react'
 
 export type Citation = {
   n: number
@@ -146,34 +145,17 @@ export function AnswerText({
   )
 }
 
-function HighlightedPage({ text, span }: { text: string; span: { start: number; end: number } | null }) {
-  const markRef = useRef<HTMLElement>(null)
-  useEffect(() => {
-    markRef.current?.scrollIntoView({ block: 'center', behavior: motion() })
-  }, [text, span?.start, span?.end])
-  if (!span) return <>{text}</>
-  return (
-    <>
-      {text.slice(0, span.start)}
-      <mark ref={markRef} className="quote">{text.slice(span.start, span.end)}</mark>
-      {text.slice(span.end)}
-    </>
-  )
-}
-
 export function SourcePage({
   filename,
   page,
   pageCount,
-  text,
+  fileUrl,
   older,
   quote,
-  span,
   note,
   cites,
   active,
   loading,
-  missing,
   onPage,
   onBack,
   onClose,
@@ -182,15 +164,13 @@ export function SourcePage({
   filename: string
   page: number
   pageCount: number | null
-  text: string
+  fileUrl: string | null
   older: boolean
   quote: string
-  span: { start: number; end: number } | null
   note: string
   cites: AnswerCite[]
   active: { answerIndex: number; n: number }
   loading: boolean
-  missing: boolean
   onPage: (page: number) => void
   onBack: () => void
   onClose: () => void
@@ -198,7 +178,7 @@ export function SourcePage({
 }) {
   const pageLabel = pageCount ? `Page ${page} of ${pageCount}` : `Page ${page}`
   const canPrev = page > 1
-  const canNext = !loading && !missing && (pageCount === null || page < pageCount)
+  const canNext = pageCount === null || page < pageCount
   useEffect(() => {
     if (typeof window === 'undefined') return
     if (!window.matchMedia('(max-width: 40rem)').matches) return
@@ -243,19 +223,20 @@ export function SourcePage({
         )}
       </div>
       {note ? <p className="section-note">{note}</p> : null}
+      {quote ? (
+        <>
+          <p className="quote-caption">The yellow text is the quote this answer used.</p>
+          <p className="page-text"><mark className="quote">{quote}</mark></p>
+        </>
+      ) : (
+        <p className="quote-caption">No quote is highlighted on this page.</p>
+      )}
       {loading ? (
         <p className="status" role="status">Loading the page.</p>
-      ) : missing ? (
-        <p className="status" role="status">This page is not in the loaded package.</p>
+      ) : fileUrl ? (
+        <iframe className="pdf-frame" title={`${filename}, page ${page}`} src={fileUrl} />
       ) : (
-        <>
-          <p className="quote-caption">
-            {span ? 'The yellow text is the quote this answer used.' : quote ? 'The quote could not be marked in the stored page text.' : 'No quote is highlighted on this page.'}
-          </p>
-          <div className="page-text">
-            <HighlightedPage text={text} span={span} />
-          </div>
-        </>
+        <p className="status" role="status">This file cannot be drawn here.</p>
       )}
     </aside>
   )

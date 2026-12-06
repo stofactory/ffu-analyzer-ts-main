@@ -116,6 +116,7 @@ The path from one question to a pass or a fail is in [how-the-eval-works.md](how
 A source mark opens the page in the app.
 
 - The chip on the answer is the click target. A rejected quote stays plain text.
-- The panel shows the stored text of the page the server already checked. The quote is highlighted.
-- Previous and next page stay in the same document.
+- The panel shows the file at that page. The quote from the citation is highlighted.
+- If the file cannot be drawn, the quote stays on screen and the chat stays up.
+- Previous and next page stay in the same file.
 - The panel lists the answers in this chat that cite the page on screen. Back to answer returns to that answer.

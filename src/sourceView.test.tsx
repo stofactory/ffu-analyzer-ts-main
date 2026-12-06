@@ -1,10 +1,8 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
-import { normalizeCitationText, quoteSpan } from '../convex/citations'
 import { AnswerText, SourcePage, citesForPage, type Citation } from './sourceView'
 
 const quote = 'vite med ett belopp av 1 % av entreprenadsumman'
-const page = 'Vid försening utgår vite med ett belopp av 1 % av\nentreprenadsumman för varje påbörjad vecka.'
 
 const verified: Citation = {
   n: 1,
@@ -42,23 +40,19 @@ describe('source view', () => {
     expect(html).not.toContain('href=')
   })
 
-  it('highlights the stored quote and links back to the answer that cited it', () => {
-    const span = quoteSpan(page, quote)
-    expect(span).not.toBeNull()
+  it('highlights the citation quote, opens the file at that page, and links back to the answer', () => {
     const html = renderToStaticMarkup(
       <SourcePage
         filename="09.1 AF Ekalunds Industriområde.pdf"
         page={30}
         pageCount={40}
-        text={page}
+        fileUrl="/file.pdf#page=30"
         older={false}
         quote={quote}
-        span={span}
         note=""
         cites={[{ answerIndex: 1, question: 'Vilket vite gäller?', n: 1, quote, documentId: 'doc-af', page: 30 }]}
         active={{ answerIndex: 1, n: 1 }}
         loading={false}
-        missing={false}
         onPage={() => {}}
         onBack={() => {}}
         onClose={() => {}}
@@ -66,13 +60,43 @@ describe('source view', () => {
       />,
     )
     const mark = html.match(/<mark[^>]*>([\s\S]*?)<\/mark>/)
-    expect(mark).not.toBeNull()
-    expect(normalizeCitationText(mark![1])).toBe(normalizeCitationText(quote))
+    expect(mark?.[1]).toBe(quote)
+    expect(html).toContain('src="/file.pdf#page=30"')
     expect(html).toContain('Back to answer')
     expect(html).toContain('Back to this answer')
     expect(html).toContain('Vilket vite gäller?')
     expect(html).toContain('Page 30 of 40')
     expect(html).toContain('The yellow text is the quote this answer used.')
+    expect(html).not.toContain('This file cannot be drawn here.')
+  })
+
+  it('keeps the highlighted quote and the way back when the file cannot be drawn', () => {
+    const html = renderToStaticMarkup(
+      <div>
+        <p>The chat stays here.</p>
+        <SourcePage
+          filename="09.1 AF Ekalunds Industriområde.pdf"
+          page={30}
+          pageCount={40}
+          fileUrl={null}
+          older={false}
+          quote={quote}
+          note=""
+          cites={[{ answerIndex: 1, question: 'Vilket vite gäller?', n: 1, quote, documentId: 'doc-af', page: 30 }]}
+          active={{ answerIndex: 1, n: 1 }}
+          loading={false}
+          onPage={() => {}}
+          onBack={() => {}}
+          onClose={() => {}}
+          onSelect={() => {}}
+        />
+      </div>,
+    )
+    expect(html).toContain('The chat stays here.')
+    expect(html).toContain(`<mark class="quote">${quote}</mark>`)
+    expect(html).toContain('This file cannot be drawn here.')
+    expect(html).toContain('Back to answer')
+    expect(html).not.toContain('<iframe')
   })
 
   it('lists every answer that cites the page and skips a rejected quote', () => {

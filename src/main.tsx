@@ -1,10 +1,9 @@
 import { ConvexProvider, ConvexReactClient, useAction, useMutation, useQuery } from 'convex/react'
-import { FormEvent, useEffect, useRef, useState } from 'react'
+import { Component, FormEvent, ReactNode, useEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { api } from '../convex/_generated/api'
 import type { Id } from '../convex/_generated/dataModel'
-import { quoteSpan } from '../convex/citations'
-import { AnswerText, SourcePage, citesForPage, type Citation } from './sourceView'
+import { AnswerText, SourcePage, citesForPage, type AnswerCite, type Citation } from './sourceView'
 import './app.css'
 
 type ChatMessage =
@@ -18,6 +17,20 @@ type LoadedDoc = {
   filename: string
   pageCount?: number
   isLatest?: boolean
+  pdf?: Id<'_storage'>
+}
+
+type BoundaryProps = { children: ReactNode; fallback: ReactNode }
+type BoundaryState = { failed: boolean }
+
+class ViewerBoundary extends Component<BoundaryProps, BoundaryState> {
+  state: BoundaryState = { failed: false }
+  static getDerivedStateFromError(): BoundaryState {
+    return { failed: true }
+  }
+  render() {
+    return this.state.failed ? this.props.fallback : this.props.children
+  }
 }
 
 type OpenedSource = {
@@ -50,6 +63,58 @@ function documentMeta(doc: LoadedDoc): string {
   return parts.join(' · ')
 }
 
+function CitedFile({
+  pdf,
+  page,
+  filename,
+  pageCount,
+  older,
+  quote,
+  note,
+  cites,
+  active,
+  onPage,
+  onBack,
+  onClose,
+  onSelect,
+}: {
+  pdf?: Id<'_storage'>
+  page: number
+  filename: string
+  pageCount: number | null
+  older: boolean
+  quote: string
+  note: string
+  cites: AnswerCite[]
+  active: { answerIndex: number; n: number }
+  onPage: (page: number) => void
+  onBack: () => void
+  onClose: () => void
+  onSelect: (cite: AnswerCite) => void
+}) {
+  const url = useQuery(api.documents.getUrl, pdf ? { pdf } : 'skip')
+  const loading = Boolean(pdf) && url === undefined
+  const fileUrl = typeof url === 'string' ? `${url}#page=${page}` : null
+  return (
+    <SourcePage
+      filename={filename}
+      page={page}
+      pageCount={pageCount}
+      fileUrl={fileUrl}
+      older={older}
+      quote={quote}
+      note={note}
+      cites={cites}
+      active={active}
+      loading={loading}
+      onPage={onPage}
+      onBack={onBack}
+      onClose={onClose}
+      onSelect={onSelect}
+    />
+  )
+}
+
 function focusAnswer(index: number) {
   const el = document.getElementById(`answer-${index}`)
   if (!el) return
@@ -73,10 +138,6 @@ function App() {
   const [viewPage, setViewPage] = useState(1)
   const chatRef = useRef<HTMLDivElement>(null)
   const docs = useQuery(api.documents.list, {})
-  const sourcePage = useQuery(
-    api.documents.getPage,
-    opened ? { documentId: opened.documentId as Id<'documents'>, page: viewPage } : 'skip',
-  )
   const clear = useMutation(api.documents.clear)
   const generateUploadUrl = useMutation(api.documents.generateUploadUrl)
   const extract = useAction(api.ffu.extract)
@@ -180,8 +241,28 @@ function App() {
       ? `${count(loaded.length, 'document', 'documents')}, ${count(pageCount, 'page', 'pages')}. Older copies stay in the list and are left out of answers.`
       : `${count(loaded.length, 'document', 'documents')}, ${count(pageCount, 'page', 'pages')}.`
 
-  const readyPage = sourcePage != null && sourcePage.page === viewPage ? sourcePage : null
-  const pageSpan = readyPage && opened && viewPage === opened.page ? quoteSpan(readyPage.text, opened.quote) : null
+  const openedDoc = opened ? loaded.find((doc) => doc._id === opened.documentId) : undefined
+  const sourceProps = opened ? {
+    filename: openedDoc?.filename ?? nameFor(opened.documentId) ?? 'Document',
+    page: viewPage,
+    pageCount: openedDoc?.pageCount ?? null,
+    older: openedDoc?.isLatest === false,
+    quote: viewPage === opened.page ? opened.quote : '',
+    note: viewPage === opened.page ? opened.note : '',
+    cites: citesForPage(messages, opened.documentId, viewPage),
+    active: { answerIndex: opened.answerIndex, n: opened.n },
+    onPage: setViewPage,
+    onBack: () => focusAnswer(opened.answerIndex),
+    onClose: () => setOpened(null),
+    onSelect: (cite: AnswerCite) => {
+      const message = messages[cite.answerIndex]
+      if (!message || message.role !== 'assistant') return
+      const citation = message.citations.find((item) => item.n === cite.n)
+      if (!citation) return
+      openCitation(citation, cite.answerIndex)
+      focusAnswer(cite.answerIndex)
+    },
+  } : null
 
   return (
     <div className={opened ? 'page has-source' : 'page'}>
@@ -283,32 +364,13 @@ function App() {
           </form>
         </section>
       </main>
-      {opened && (
-        <SourcePage
-          filename={readyPage ? readyPage.filename : (nameFor(opened.documentId) ?? 'Document')}
-          page={viewPage}
-          pageCount={readyPage ? readyPage.pageCount : null}
-          text={readyPage?.text ?? ''}
-          older={readyPage?.isLatest === false}
-          quote={viewPage === opened.page ? opened.quote : ''}
-          span={pageSpan}
-          note={viewPage === opened.page ? opened.note : ''}
-          cites={citesForPage(messages, opened.documentId, viewPage)}
-          active={{ answerIndex: opened.answerIndex, n: opened.n }}
-          loading={sourcePage === undefined || (sourcePage !== null && sourcePage.page !== viewPage)}
-          missing={sourcePage === null}
-          onPage={setViewPage}
-          onBack={() => focusAnswer(opened.answerIndex)}
-          onClose={() => setOpened(null)}
-          onSelect={(cite) => {
-            const message = messages[cite.answerIndex]
-            if (!message || message.role !== 'assistant') return
-            const citation = message.citations.find((item) => item.n === cite.n)
-            if (!citation) return
-            openCitation(citation, cite.answerIndex)
-            focusAnswer(cite.answerIndex)
-          }}
-        />
+      {opened && sourceProps && (
+        <ViewerBoundary
+          key={`${opened.documentId}:${viewPage}`}
+          fallback={<SourcePage {...sourceProps} fileUrl={null} loading={false} />}
+        >
+          <CitedFile {...sourceProps} pdf={openedDoc?.pdf} />
+        </ViewerBoundary>
       )}
     </div>
   )
