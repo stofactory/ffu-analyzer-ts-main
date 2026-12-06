@@ -120,6 +120,57 @@ body {
   color: var(--ink);
 }
 
+.package-fold {
+  flex: none;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  background: var(--panel);
+}
+
+.package-fold > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  min-height: 2.75rem;
+  padding: 0.55rem 0.85rem;
+  cursor: pointer;
+  font-family: var(--serif);
+  font-size: 1.2rem;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  line-height: 1.25;
+  list-style: none;
+}
+
+.package-fold > summary::-webkit-details-marker { display: none; }
+
+.package-fold > summary::marker { content: none; }
+
+.package-fold > summary:hover { background: var(--cream); }
+
+.fold-chevron {
+  width: 0.45rem;
+  height: 0.45rem;
+  border-right: 2px solid var(--navy);
+  border-bottom: 2px solid var(--navy);
+  transform: rotate(-45deg);
+  flex: none;
+}
+
+.package-fold[open] > summary .fold-chevron { transform: rotate(45deg); }
+
+.package-fold-body {
+  display: flex;
+  flex-direction: column;
+  gap: 1.15rem;
+  padding: 0.15rem 0.85rem 0.95rem;
+}
+
+.package-fold .corpus-block { flex: none; }
+
+.package-fold .corpus { max-height: 12rem; }
+
 .block h2,
 .thread h2 {
   margin: 0 0 0.45rem;
