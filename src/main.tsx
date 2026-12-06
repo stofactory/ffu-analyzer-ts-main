@@ -3,6 +3,7 @@ import { Component, FormEvent, ReactNode, useEffect, useRef, useState } from 're
 import { createRoot } from 'react-dom/client'
 import { api } from '../convex/_generated/api'
 import type { Id } from '../convex/_generated/dataModel'
+import { PackageFold } from './packageFold'
 import { AnswerText, SourcePage, citesForPage, type AnswerCite, type Citation } from './sourceView'
 import './app.css'
 
@@ -287,45 +288,47 @@ function App() {
         </div>
       </header>
       <main className="app">
-        <section className="block" aria-labelledby="package-heading">
-          <h2 id="package-heading">Package</h2>
-          <label className="picker">
-            <input
-              type="file"
-              accept="application/pdf,.pdf,.xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-              multiple
-              disabled={processing}
-              onChange={(e) => setFiles(Array.from(e.target.files ?? []).filter(isUpload))}
-            />
-            <span>{files.length > 0 ? 'Change files' : 'Choose PDF and Excel files'}</span>
-          </label>
-          {files.length > 0 && (
-            <ul className="names" aria-label="Selected files">
-              {files.map((file) => <li key={fileKey(file)}>{file.name}</li>)}
-            </ul>
-          )}
-          <div className="actions">
-            <button type="button" className="primary" onClick={processFfu} disabled={processing || files.length === 0} aria-busy={processing}>
-              Process FFU
-            </button>
-          </div>
-          <p className="status" role="status">{status}</p>
-        </section>
-
-        {sortedDocs.length > 0 && (
-          <section className="block corpus-block" aria-labelledby="corpus-heading">
-            <h2 id="corpus-heading">Loaded documents</h2>
-            <p className="section-note">{corpusNote}</p>
-            <ul className="corpus">
-              {sortedDocs.map((doc) => (
-                <li key={doc._id} className={doc.isLatest === false ? 'older' : undefined}>
-                  <span>{doc.filename}</span>
-                  {documentMeta(doc) ? <span className="doc-meta">{documentMeta(doc)}</span> : null}
-                </li>
-              ))}
-            </ul>
+        <PackageFold hasDocuments={loaded.length > 0}>
+          <section className="block" aria-labelledby="package-heading">
+            <h2 id="package-heading">Package</h2>
+            <label className="picker">
+              <input
+                type="file"
+                accept="application/pdf,.pdf,.xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+                multiple
+                disabled={processing}
+                onChange={(e) => setFiles(Array.from(e.target.files ?? []).filter(isUpload))}
+              />
+              <span>{files.length > 0 ? 'Change files' : 'Choose PDF and Excel files'}</span>
+            </label>
+            {files.length > 0 && (
+              <ul className="names" aria-label="Selected files">
+                {files.map((file) => <li key={fileKey(file)}>{file.name}</li>)}
+              </ul>
+            )}
+            <div className="actions">
+              <button type="button" className="primary" onClick={processFfu} disabled={processing || files.length === 0} aria-busy={processing}>
+                Process FFU
+              </button>
+            </div>
+            <p className="status" role="status">{status}</p>
           </section>
-        )}
+
+          {sortedDocs.length > 0 && (
+            <section className="block corpus-block" aria-labelledby="corpus-heading">
+              <h2 id="corpus-heading">Loaded documents</h2>
+              <p className="section-note">{corpusNote}</p>
+              <ul className="corpus">
+                {sortedDocs.map((doc) => (
+                  <li key={doc._id} className={doc.isLatest === false ? 'older' : undefined}>
+                    <span>{doc.filename}</span>
+                    {documentMeta(doc) ? <span className="doc-meta">{documentMeta(doc)}</span> : null}
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+        </PackageFold>
 
         <section className="thread" aria-labelledby="thread-heading">
           <h2 id="thread-heading">Questions</h2>
