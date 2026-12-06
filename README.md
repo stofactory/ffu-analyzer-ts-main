@@ -134,6 +134,30 @@ igangsattning        1/2    0/1   ok         na       fail
 TOTAL                25/36  2/14  ok         1/1      0/13
 ```
 
+### 6 December
+
+Measured on 2026-12-06 in one run, judge off, against a local anonymous Convex backend at `http://127.0.0.1:3210`. Process FFU had loaded the package in the browser. `documents.list` returned 31 documents. `npm run eval` made 13 `ffu.chat` actions and 0 judge calls. This run did not call `decisive-chickadee-919`. The replies are in `eval/results/2026-12-06T11-42-04-356Z.json`, which is gitignored.
+
+This run matched 34 of 36 fact groups and 12 of 14 citations, so 10 of 13 cases passed. Three rows still fail. `vite-forsening` names page 30 and leaves out skadestånd. `byggstangsel-bcb414` has both facts and the revised bill, and leaves out `KFU 1` page 1. `entreprenadform` says utförandeentreprenad on page 16 and leaves out AB 04. The gold page for that case is 4.
+
+```
+case                 fact   cite  forbidden  abstain  pass
+anbudsgiltighet      3/3    1/1   ok         na       pass
+vite-forsening       4/5    1/1   ok         na       fail
+garantitid           5/5    1/1   ok         na       pass
+byggstangsel-bcb414  2/2    1/2   ok         na       fail
+sista-anbudsdag      2/2    1/1   ok         pass     pass
+entreprenadform      1/2    0/1   ok         na       fail
+upphandlingsform     1/1    1/1   ok         na       pass
+oppet-forfarande     2/2    1/1   ok         na       pass
+undantagna-arbeten   2/2    1/1   ok         na       pass
+forskott             2/2    1/1   ok         na       pass
+indexreglering       4/4    1/1   ok         na       pass
+ansvarsforsakring    4/4    1/1   ok         na       pass
+igangsattning        2/2    1/1   ok         na       pass
+TOTAL                34/36  12/14 ok         1/1      10/13
+```
+
 The raw answers are written to `eval/results/<timestamp>.json`, which is gitignored.
 
 ### Where the gold labels were checked
@@ -156,7 +180,7 @@ Pages are 1-based PDF indexes. Each one was read with `pdftotext -f N -l N`, and
 | ansvarsforsakring | `09.1 AF`, page 31, AFC.54: 20 miljoner, 2 miljoner, 1 miljon vid nyckelförlust |
 | igangsattning | `09.1 AF`, page 29, AFC.42: senast 2025-08 |
 
-The same command is the one in the after table. It needs `OPENAI_API_KEY` on the Convex deployment it calls. The live deployment still has no key visible to `ffu.chat`.
+The same command produced the local tables above. It needs `OPENAI_API_KEY` on the Convex deployment it calls. The live deployment still has no key visible to `ffu.chat`.
 
 ## What I would do next
 
