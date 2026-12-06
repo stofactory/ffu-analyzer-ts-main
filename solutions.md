@@ -62,7 +62,7 @@ flowchart TD
   Search --> Read[Read a few of those pages]
   Read --> Write[Write a short answer and a short quote]
   Write --> Check{Is the quote on that page?}
-  Check -->|Yes| Open[The mark opens the PDF there]
+  Check -->|Yes| Open[The mark opens that page in the app]
   Check -->|Wrong page or file| Fix[The mark says so and still opens a page]
   Check -->|Not found| Plain[The mark stays plain text]
 ```
@@ -86,6 +86,24 @@ The answer follows these rules.
 - A narrow question is one or two sentences and starts with the fact.
 - The next question sees the answer text only. It does not see those pages again.
 
+## Opening the page
+
+A source mark opens that page in the app.
+
+- You click the mark on the answer. A quote that did not check stays plain text.
+- The page sits beside the chat, and the quote is highlighted.
+- Previous and next stay in the same file. Back to answer returns you to the answer.
+
+## How it looks
+
+The chat, the page, and the upload screen follow Brickanta’s look.
+
+- The bar at the top is cream, with a red brick mark.
+- Process FFU, Send, and Back to answer are the one red button on each of those screens.
+- Answers and file names stay on a cream background, so a cited page is still easy to read.
+
+You still load a package, ask a question, and open the page a source mark points to.
+
 ## A score you can run again
 
 ```mermaid
@@ -104,30 +122,8 @@ There was no way to tell whether a later change still got the right fact from th
 The path from one question to a pass or a fail is in [how-the-eval-works.md](how-the-eval-works.md). That file also has the recorded runs. The latest local run, on 6 December 2026, passed 10 of 13 cases. The raw replies are gitignored. The tables in that file are the record a reviewer can read.
 
 ## What I would build if I had more time
-1. Make UI improvements
-  a. Add a chat side view for PDF citations. When the user clicks on this, instead of opening a new window with the PDF, it shows it right there.
-  b. Create threads of conversations about an specific topic
-2. Add semantic search instead of lexical
+
+1. Keep a separate thread for each topic.
+2. Add semantic search instead of lexical search.
 3. Show a tender sheet before the first question. Pull the facts an estimator needs on one screen: the entreprenadform, the dates, the vite, the insurance amounts, the work left out, and which revision is current. The eval already defines those facts. Chat stays for the follow-up.
 4. Have the server write the quote and the source line. Take the quote from the page that was read, and append the file and the page to the answer. The three cases that still fail already reach the right document and then drop a clause or a second file.
-
-## STO-74
-
-A source mark opens the page in the app.
-
-- The chip on the answer is the click target. A rejected quote stays plain text.
-- The panel shows the file at that page. The quote from the citation is highlighted.
-- If the file cannot be drawn, the quote stays on screen and the chat stays up.
-- Previous and next page stay in the same file.
-- The panel lists the answers in this chat that cite the page on screen. Back to answer returns to that answer.
-
-## STO-75
-
-The chat, the page viewer, and the upload screen now follow Brickanta’s look.
-
-- The bar at the top is cream, with a red stacked-brick mark and the title in Platypi. Buttons and source marks use Tektur.
-- Process FFU, Send, and Back to answer stay the one red control on each of those screens.
-- Answers, quotes, and file names stay on a cream surface so a cited page is still easy to read.
-- The colors and the two font families were read from the public homepage stylesheet. The mark is drawn in the app. No font files were added.
-
-The same actions are still there. You still load a package, ask a question, and open the page a source mark points to.
