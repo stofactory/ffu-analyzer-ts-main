@@ -110,3 +110,13 @@ The path from one question to a pass or a fail is in [how-the-eval-works.md](how
 2. Add semantic search instead of lexical
 3. Show a tender sheet before the first question. Pull the facts an estimator needs on one screen: the entreprenadform, the dates, the vite, the insurance amounts, the work left out, and which revision is current. The eval already defines those facts. Chat stays for the follow-up.
 4. Have the server write the quote and the source line. Take the quote from the page that was read, and append the file and the page to the answer. The three cases that still fail already reach the right document and then drop a clause or a second file.
+
+## STO-74
+
+A source mark opens the page in the app.
+
+- The chip on the answer is the click target. A rejected quote stays plain text.
+- The panel shows the file at that page. The quote from the citation is highlighted.
+- If the file cannot be drawn, the quote stays on screen and the chat stays up.
+- Previous and next page stay in the same file.
+- The panel lists the answers in this chat that cite the page on screen. Back to answer returns to that answer.
